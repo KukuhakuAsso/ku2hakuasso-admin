@@ -191,7 +191,6 @@ const fetcher = (cursor) =>
 const { list, page, hasMore, loading, first, next, prev } = useCursorPage(fetcher);
 
 // 禁言 / 解除禁言（账号级）：需要 moderation.mute 权限码。
-// 禁言状态以 GET /admin/mutes（status=active）为准，前端不自己记账。
 const {
     muteDialog,
     muteOf: muteRecord,
@@ -201,9 +200,7 @@ const {
     refreshMutes,
 } = useMuteActions("account", first, { rows: list });
 
-// 账号级处罚的角色门槛（mistarg.2.2.3）：只能处罚严格低于自己的角色。
-// 这里只决定按钮是否可点 / 悬停提示；真被绕过就原样显示后端 403。
-// 解封 / 解禁是解除处罚，不受限制，所以只用在「处罚」动作上。
+// 账号级处罚的角色门槛：只能处罚严格低于自己的角色。
 function punishRoleTip(row) {
     return punishRoleBlockedReason(auth.role, pick(row, "role"));
 }
@@ -481,23 +478,11 @@ async function showContact(row) {
 }
 
 // ---- 曾用名 ----
-// 玩家列表项里的曾用名现在是 previousUsernames 数组（按服务端给的顺序，包含全部曾用名）；
-// 旧版本接口只有 previousUsername 单值，两种都兼容，避免前后端发布不同步时列直接空掉。
+// previousUsernames：全部曾用名，按服务端给的顺序（最近的在前）；从未改名为 []
 function previousUsernamesOf(row) {
     const list = pick(row, "previousUsernames", "previous_usernames");
-    if (Array.isArray(list)) {
-        return list.map((item) => String(item ?? "").trim()).filter(Boolean);
-    }
-    // 数组字段给成单值（旧后端 / 过渡期）也按一条处理，不要丢掉
-    const single = pick(
-        row,
-        "previousUsernames",
-        "previous_usernames",
-        "previousUsername",
-        "previous_username",
-    );
-    const text = String(single ?? "").trim();
-    return text ? [text] : [];
+    if (!Array.isArray(list)) return [];
+    return list.map((item) => String(item ?? "").trim()).filter(Boolean);
 }
 
 const usernamesDialog = reactive({ visible: false, loading: false, list: [] });
@@ -523,7 +508,7 @@ function openPermissions(row) {
 
 onMounted(() => {
     first();
-    // 禁言状态来自服务端列表（无 moderation.mute 时后端会 403，静默忽略）
+    // 禁言状态来自服务端列表
     if (auth.can("moderation.mute")) {
         refreshMutes();
     }

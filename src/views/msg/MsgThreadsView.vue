@@ -139,50 +139,20 @@
            行点击是「查看详情」的主操作，所以这里不用长按，避免两种手势抢同一个点击。 -->
       <el-table-column v-if="!isMobile" label="操作" width="170" fixed="right">
         <template #default="{ row }">
-          <!-- pending：可以在列表里直接占位（不必先打开详情） -->
+          <!-- 与手机端面板同源：可见性、可用性、文案全部由 rowActions(row) 决定 -->
           <el-button
-            v-if="rowTicketStatus(row) === 'pending'"
+            v-for="action in rowActions(row)"
+            :key="action.key"
             size="small"
-            type="primary"
-            :loading="rowBusy === `${row.mailId}:claim`"
-            @click.stop="claimRow(row)"
+            :type="action.type"
+            :text="action.key === 'open'"
+            :plain="action.type === 'danger'"
+            :disabled="action.disabled"
+            :loading="rowBusy === `${row.mailId}:${action.key}`"
+            :title="action.hint || ''"
+            @click.stop="runRowAction(action.key, row)"
           >
-            接手
-          </el-button>
-          <!-- 处理中且归我：可以直接退回待处理 -->
-          <el-button
-            v-else-if="rowTicketStatus(row) === 'processing' && isMine(row)"
-            size="small"
-            :loading="rowBusy === `${row.mailId}:release`"
-            title="把工单退回待处理；待处理计时不会重置"
-            @click.stop="releaseRow(row)"
-          >
-            退出
-          </el-button>
-          <!-- admin：他人工单可强制退回（回复仍需先自己接手） -->
-          <el-button
-            v-else-if="
-              rowTicketStatus(row) === 'processing' && canForceReleaseRow(row)
-            "
-            size="small"
-            type="danger"
-            plain
-            :loading="rowBusy === `${row.mailId}:release`"
-            title="强制退回他人工单：原处理人会被解除占用，其他同事可接手"
-            @click.stop="releaseRow(row)"
-          >
-            强制退回
-          </el-button>
-          <!-- 没接手就不给看详情：详情里能读到正文与附件，工单模型是「谁接手谁负责」 -->
-          <el-button
-            size="small"
-            text
-            type="primary"
-            :disabled="!canOpenRow(row)"
-            :title="canOpenRow(row) ? '' : viewBlockedReason(row)"
-            @click.stop="openRow(row)"
-          >
-            查看
+            {{ action.label }}
           </el-button>
         </template>
       </el-table-column>
@@ -231,13 +201,10 @@
       :size="isMobile ? '100%' : '620px'"
     >
       <template #header>
-        <!-- 自定义标题头：主题可能很长（甚至没有空格），必须能截断，
-             否则长串会把头部的关闭按钮顶出抽屉可视区 -->
+        <!-- 自定义标题头 必须能截断 -->
         <div class="drawer-head">
           <span class="drawer-head__title" :title="drawerTitle">{{ drawerTitle }}</span>
-          <!-- 抽屉打开期间轮询刻意不刷详情（读一半被替换会很难受），所以给一个统一的
-               手动入口：求提示 / 申诉 / 只读 / 不可回复 这几种分支原来都没有刷新按钮，
-               玩家侧确认报价、还价、别人补回复之后只能关掉重开才看得到。 -->
+          <!-- 抽屉打开期间轮询不刷详情 给一个统一手动入口 -->
           <el-button
             class="drawer-head__refresh"
             size="small"
@@ -311,10 +278,7 @@
             <div class="msg-subject">{{ msg.subject }}</div>
             <div class="msg-bubble">{{ msg.content }}</div>
             <AttachmentGallery :items="msg.attachments" />
-            <!-- 官方发给玩家的消息下方：可展开「那一次提示」对应的报价记录（含当时暂存的答案）。
-                 求提示详情链上每封都没有 hint 快照，报价记录只挂在请求的那封 mail.hintQuotes[]，
-                 所以这里按 hintQuotes[].mailId 匹配这一封；匹配不到时（如答复邮件）
-                 取这封之前最近的一次报价。 -->
+            <!-- 官方发给玩家的消息下方：可展开「那一次提示」对应的报价记录（含当时暂存的答案）。-->
             <template
               v-if="
                 msg.direction === 'to_player' &&
@@ -518,8 +482,7 @@ const ticket = ref(null);
 const heldByOther = ref("");
 const releasing = ref(false);
 
-// 详情请求的序号：只接受「最新一次请求且仍是同一封邮件」的响应，
-// 避免切到 B 之后 A 的迟到响应、或手动刷新的旧响应覆盖界面
+// 详情请求的序号
 let detailSeq = 0;
 
 function startPolling() {
@@ -529,13 +492,10 @@ function startPolling() {
     // 分栏计数每轮都刷（不打扰阅读，也不改动列表）
     refreshTicketSummary();
 
-    // 抽屉打开时一律不刷新列表：操作员正在读对话 / 写回复，界面不该自己变
-    //（自动替换整条会话会让人读一半内容跳掉）。关掉抽屉后下一轮自动继续。
-    // 抽屉里的「刷新」按钮仍然可以手动拉最新。
+    // 抽屉打开时一律不刷新列表
     if (drawer.visible) return;
 
     // 列表：只在第一页自动刷新。first() 会把游标栈与页码重置到第 1 页，
-    // 操作员正在翻旧邮件时不能被自动刷新拽回最新页；请求进行中也跳过，避免叠加。
     if (page.value === 1 && !loading.value) {
       first().catch(() => {
         // 轮询失败不打扰操作员，下一轮会再试
@@ -563,7 +523,6 @@ function stopPolling() {
 // ---- 会话来源决定抽屉底部用哪个动作面板（提示 / 申诉已并入本页）----
 // 求提示邮件不能走普通回复（后端 403），必须在提示面板里报价 / 答复；
 // 申诉邮件必须走申诉面板（回复要经 appeal 接口才会解锁下一条申诉）。
-// 来源取整条会话的：会话里每封的 source 相同，用 thread 更稳（深链时不必等消息回来）。
 const source = computed(
   () => thread.value?.source ?? latestMail.value?.source ?? "",
 );
@@ -573,16 +532,11 @@ const isAppealMail = computed(
 );
 
 // 申诉面板回复时要带的工单：只有未办结的工单才带 ticket_id
-//（已办结时后端不需要它，带上反而可能 409 TICKET_STALE）
 const appealTicketId = computed(() =>
   isTicketOpen(ticket.value) ? ticket.value?.ticketId ?? null : null,
 );
 
-// ---- 历史提示（2.2.0 的 hintQuotes[]，按会话聚合到 hintQuotes）----
-// 官方发给玩家的每条消息下可以展开「那一次提示」：
-//   · 先用 hintQuotes[].mailId 精确匹配这一封（报价 / 改价邮件各自对应一行）；
-//   · 匹配不到（如「求提示答复」）取这封之前最近的一次报价 —— 答复正文就是那次报价暂存的答案；
-//   · consumedAt 有值 = 玩家确认扣费时采用的就是这条；supersededAt 有值 = 已被后续改价取代。
+// ---- 历史提示 ----
 const quoteOpenMailId = ref(null);
 
 function quotesForMessage(msg) {
@@ -652,14 +606,11 @@ const viewOnlyTip = computed(() => {
   return `该工单由 ${holder} 处理中：你可以查看正文，回复 / 报价 / 回复申诉需先接手（或由 admin 强制退回后再接手）。`;
 });
 
-// 未办结的工单只有持单人能动手：
-//   · 被其他 staff 持有 → 只读
-//   · 还没人接手（admin 的 GET 只读、不会自动接单）→ 也先挡住，否则写完回复才被后端 409 打回
+// 未办结的工单只有持单人能动手
 const blockedByTicket = computed(
   () => isTicketOpen(ticket.value) && !heldByMe.value,
 );
 // 「退出 / 标记未处理」：处理中且归我；admin 可以强制退回他人的工单
-//（后端 release 支持，按钮文案会变成「强制退回」以免误认成普通释放）
 const canReleaseCurrent = computed(() => {
   const current = ticket.value;
   if (current?.status !== "processing" || !current.ticketId) return false;
@@ -711,21 +662,17 @@ const isOverdueRow = (row) =>
       row?.ticket?.pendingOverdue ||
       row?.ticket?.processingOverdue,
   );
-// 摘要缺失且工单在别人手上 → 服务端按设计隐藏了 snippet
+// 摘要缺失且工单在别人手上
 const isSnippetHidden = (row) =>
   !row?.snippet && rowTicketStatus(row) === "processing" && !isMine(row);
 
 // 只读预览能力：admin 直通；staff 需要 msg.ticket.read（工单只读查看）。
-// 服务端的口径是「已持有对应处理权限 + 另有 msg.ticket.read」时，把待接单 / 被他人持有
-// 的详情从 403 降级为 200 readOnly:true —— 能看不能动，不占位、不回复、不执行工单动作。
 const canReadOnlyTicket = computed(
   () => auth.isAdmin || auth.can("msg.ticket.read"),
 );
 
 // 没接手就不许看详情：正文与附件只给当前的持单人。
 // 例外是有只读权限的账号（admin / msg.ticket.read）：可以只读查看任何人手上的工单，
-// 但回复 / 报价 / 回复申诉都要先接手，抽屉里会挂只读提示（见 viewOnly）。
-// 没有未办结工单的行不受限（公告、规则调整前的历史邮件、已办结的会话），否则这些只读邮件就打不开了。
 const canOpenRow = (row) =>
   canReadOnlyTicket.value || !isTicketOpen(row?.ticket) || isMine(row);
 const viewBlockedReason = (row) =>
@@ -769,8 +716,7 @@ async function openMail(row) {
   await loadMessages();
 }
 
-// 会话里的 hint 快照：后端在 messages[] 上给（每封都带同形快照）；列表行也挂着同一个，
-// 深链 / 后端还没补时用它兜底（本地数据，不发请求）。
+// 会话里的 hint 快照：后端在 messages[] 上给（每封都带同形快照）
 function pickHint(msgs) {
   const hit = msgs.find((item) => item?.hint);
   if (hit) return hit.hint;
@@ -778,13 +724,12 @@ function pickHint(msgs) {
   return row?.hint ?? row?.thread?.hint ?? null;
 }
 
-// 申诉 6 字段快照：线程消息里任取一条非空的
+// 申诉快照
 function pickAppeal(msgs) {
   return msgs.find((item) => item?.appeal)?.appeal ?? null;
 }
 
 // 报价记录按会话汇总：线程消息 / thread 上挂的 hintQuotes[] 合并去重，按 seq 升序
-//（同一次报价可能在多封邮件上都带一遍，按 quoteId 去重）
 function collectQuotes(data) {
   const pools = [];
   for (const item of data?.messages ?? []) {
@@ -864,8 +809,6 @@ async function loadMessages() {
 }
 
 // 抽屉里的手动刷新：会话详情 + 分栏计数 + 列表一起刷。
-// 只刷详情不够 —— 工单状态一变，列表那一行还挂在原来的分栏里（如已办结的仍在「待处理」）。
-// 抽屉打开期间轮询刻意不碰列表与详情（见 startPolling），这里是唯一的「手动拉最新」入口。
 async function refreshDetail() {
   refreshTicketSummary();
   try {
@@ -883,9 +826,7 @@ function senderName(msg) {
   return from.name || `#${from.id}`;
 }
 
-// 回复：先把「点发送这一刻」的目标与工单固定下来，之后即使切走也不受影响。
-// 工单未办结时必须带 ticket_id；持单人由列表里的「接手」确定（没接手也看不到详情，见 canOpenRow），
-// 所以这里不再补 claim —— 真正没接单时（如 admin 只读浏览）后端会 409，按错误提示接手即可。
+// 回复
 async function sendReply() {
   if (!canReply.value || !drawer.content.trim()) return;
 
@@ -963,7 +904,7 @@ function onSourceConflict() {
 
 // 退出 / 标记未处理：把工单退回待处理，其他同事可接手。
 // admin 可以强制退回他人工单（原处理人会被解除占用），回复仍需先自己接手。
-// 注意待处理计时不重置（超时仍按最初来信时间算），提示里要说明。
+// 注意待处理计时不重置。
 async function releaseCurrentTicket() {
   const active = ticket.value;
   if (!active?.ticketId || releasing.value) return;
@@ -1011,7 +952,7 @@ async function releaseCurrentTicket() {
   }
 }
 
-// ---- 列表内的工单动作（不必先打开详情）----
+// ---- 列表内的工单动作 ----
 // 每行一个忙标记，避免同一行连点；键 = `mailId:动作`
 const rowBusy = ref("");
 
@@ -1021,9 +962,7 @@ function patchRowTicket(row, ticket) {
   row.ticketStatus = ticket.status;
 }
 
-// 「接手」之后才会打开详情（没接手时列表已挡住「查看」）：
-// 把服务端返回的工单同步到列表行，否则抽屉里已是「处理中 · 我」，
-// 背后那一行还挂着「接手」按钮（同一工单的多行一起改）。
+// 「接手」之后才会打开详情
 function syncViewedTicket(current) {
   if (!current?.ticketId) return;
   let changed = false;
@@ -1036,7 +975,7 @@ function syncViewedTicket(current) {
   if (changed) refreshTicketSummary();
 }
 
-// 接手：pending → processing（幂等；被别人抢先 → 409 TICKET_CLAIMED）
+// 接手
 async function claimRow(row) {
   const ticketId = row.ticket?.ticketId;
   if (!ticketId || rowBusy.value) return;
@@ -1064,7 +1003,7 @@ async function claimRow(row) {
   }
 }
 
-// 退出：processing → pending（处理人本人；admin 可强制退回他人工单；计时都不重置）
+// 退出
 async function releaseRow(row) {
   const ticketId = row.ticket?.ticketId;
   if (!ticketId || rowBusy.value) return;
@@ -1155,16 +1094,21 @@ function openRowSheet(row) {
   actionSheetVisible.value = true;
 }
 
-function onSheetSelect(key) {
-  const row = actionSheetRow.value;
-  actionSheetVisible.value = false;
+// 桌面操作列与手机端面板共用的分发器：动作 key 见 rowActions(row)
+function runRowAction(key, row) {
   if (!row) return;
   if (key === "claim") claimRow(row);
   else if (key === "release") releaseRow(row);
   else if (key === "open") openRow(row);
 }
 
-// 组件是否已经卸载：初始化是异步的，await 之后可能早就离开页面了
+function onSheetSelect(key) {
+  const row = actionSheetRow.value;
+  actionSheetVisible.value = false;
+  runRowAction(key, row);
+}
+
+// 组件是否已经卸载
 let disposed = false;
 
 onMounted(async () => {
@@ -1217,9 +1161,7 @@ async function openMailFromQuery() {
   const row = list.value.find((item) => threadMatches(item, mailId));
   if (row) return openRow(row);
 
-  // 反查会话根要发一次请求，期间用户可能已经点开了别的会话 ——
-  // 点行不会改 ?mailId，所以光比 query 不够，还要盯「详情请求序号」：
-  // 变过就说明已经有别的会话被打开，这次反查的结果要作废，不能把人家顶掉。
+  // 反查会话根要发一次请求，期间用户可能已经点开了别的会话
   const seq = detailSeq;
   const rootId = await resolveRootId(mailId);
   if (seq !== detailSeq || Number(route.query.mailId) !== mailId) return;

@@ -1,10 +1,5 @@
 <script setup>
 // 题目主数据（原「题库」页）：标题 / 排序 / 提示点奖励 / 归档 / 启用 / 答案 / 出题人。
-// 字段口径见 api-12 §五：
-//   GET /admin/puzzles        → key, title, ord, archiveId, tipsReward, enabled, authorId, authorUsername, answer?
-//   PUT /admin/puzzles/:key   → title, ord, archive_id, tips_reward, enabled, answer, author_id（admin）
-// 2026-11-05 起按出题人隔离：staff 只看到/只改得了自己的题；answer 只对作者本人或 admin 返回。
-// PUT 不回显答案，所以保存后用列表重取一次来校准（由出题台负责）。
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { putPuzzle } from "@/api/pz";
@@ -12,7 +7,6 @@ import { listAuthorCandidates } from "@/api/accounts";
 import { pick } from "@/utils/format";
 import { describeApiError } from "@/config/errors";
 import PageMergeDialog from "@/components/pz/PageMergeDialog.vue";
-import { META_ROW_ACTION, decideMetaRow } from "./metaMerge.js";
 
 const props = defineProps({
     // GET /admin/puzzles 的列表项
@@ -101,9 +95,7 @@ function toForm(row) {
 // 与服务端「已对齐」的字段快照：既用来判断表单脏没脏，也作为三方合并的 base。
 let appliedKey = "";
 let baseline = null;
-// 选择代次：选中哪道题（以及它的基准/表单）被**真的替换**时 +1 ——
-// 换题、应用远端行、合并结果。保存是异步的，期间若已换题，那次提交的值不能再当现在的基准。
-// 注意「只推进基准」的 REBASE 不在这里：它的 baseline 值本来就等于旧值，什么都没变。
+// 选择代次
 let selectionGen = 0;
 let prompting = false;
 let closing = false;
@@ -137,6 +129,51 @@ function snapOfForm() {
     });
 }
 
+const META_ROW_ACTION = {
+    APPLY: "apply",
+    REBASE: "rebase",
+    MERGE: "merge",
+};
+
+// 把 undefined / 缺键统一成 null，并按键名排序：两边的快照可能来自不同构造路径
+// （表单对象 vs 列表行经 toForm 归一），形状一致才算「相同」。
+function normalize(value) {
+    if (value == null) return null;
+    if (Array.isArray(value)) return value.map(normalize);
+    if (typeof value === "object") {
+        const out = {};
+        for (const key of Object.keys(value).sort()) out[key] = normalize(value[key]);
+        return out;
+    }
+    return value;
+}
+
+function sameSnapshot(a, b) {
+    return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
+
+// 判定这次「换行」属于哪种情况：只看字段快照，不关心字段语义。
+// 参数名避开外层的 appliedKey / baseline，免得遮蔽后读错。
+function decideMetaRow({
+    appliedKey: applied,
+    rowKey,
+    local,
+    remote,
+    baseline: base,
+}) {
+    if (!rowKey) return META_ROW_ACTION.APPLY;
+    // 换了一题：直接把表单切过去
+    if (rowKey !== applied) return META_ROW_ACTION.APPLY;
+    // 表单里已经是服务端这份内容（可能只是 rev 变了）
+    if (sameSnapshot(local, remote)) return META_ROW_ACTION.APPLY;
+    // 本地没动过：跟随服务端
+    if (sameSnapshot(local, base)) return META_ROW_ACTION.APPLY;
+    // 服务端没动过：本地草稿优先，只把基准推进到这份内容，避免下次误判成冲突
+    if (sameSnapshot(remote, base)) return META_ROW_ACTION.REBASE;
+    // 两边都改了
+    return META_ROW_ACTION.MERGE;
+}
+
 function applyRow(row) {
     Object.assign(form, toForm(row));
     appliedKey = row?.key ?? "";
@@ -144,11 +181,7 @@ function applyRow(row) {
     selectionGen += 1;
 }
 
-// 行变了要区分三件事：换题 / 后台刷新 / 服务端也改了
-//   换题          → 直接回填
-//   表单干净      → 直接回填（保存后的重取也走这里，后端会补默认值）
-//   只有本地改过  → 不动草稿，只把基准推进到这次的服务端内容
-//   两边都改了    → 打开三方合并弹窗
+// 行变了：这里只按结果分支（回填 / 只推进基准 / 弹三方合并）
 function handleRow(row) {
     if (prompting || closing) {
         queuedRow = row;
@@ -174,10 +207,7 @@ function handleRow(row) {
         return;
     }
     if (action === META_ROW_ACTION.REBASE) {
-        // 注意这里不推进选择代次：REBASE 的条件就是 remote 已对齐 baseline，
-        // 所以 baseline 的新值等于旧值、题也没变 —— 属于「什么都没变」。
-        // 若在这里 +1，会把在飞的保存误判成「已切题」而跳过基准更新，
-        // 保存后带着新草稿刷新就会弹出一个假的三方合并。
+        // 注意这里不推进选择代次
         appliedKey = row.key;
         baseline = remote;
         return;
@@ -209,8 +239,7 @@ function onMergeApply({ mode, payload }) {
             baseline = snapOfRow(row);
             selectionGen += 1;
         } else {
-            // 保留我的修改：草稿不动，但基准要推进到这次看到的服务端内容，
-            // 否则下一轮同一处服务端改动会被当成「仅服务端改过」而反复弹窗
+            // 保留我的修改：草稿不动，但基准要推进到这次看到的服务端内容
             appliedKey = row.key;
             baseline = snapOfRow(row);
             selectionGen += 1;
@@ -373,9 +402,7 @@ async function save() {
     saving.value = true;
     try {
         const data = await putPuzzle(savingKey, body);
-        // 这次提交的内容就是新的对齐基准：随后的 refreshList 换新行时不该被当成冲突。
-        // 但期间已经切题（含 A → B → A）时不能写 —— 那会把 A 的提交值当成 B 的基准，
-        // 之后 B 的后台刷新会被误判成冲突、甚至覆盖 B 的编辑。
+        // 这次提交的内容就是新的对齐基准，但是需要注意代次问题
         if (selectionAtSave === selectionGen) baseline = snapOfRow(current);
         ElMessage.success("题目主数据已保存");
         emit("saved", data?.puzzle ?? null);

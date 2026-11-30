@@ -1,3 +1,4 @@
+<!-- 进度队伍视图 -->
 <template>
   <div class="page-card">
     <div class="filter-bar">
@@ -50,8 +51,20 @@
         <template #default="{ row }">{{ row.lastPuzzle || "—" }}</template>
       </el-table-column>
       <el-table-column v-if="!isMobile" label="操作" width="100" fixed="right">
-        <template #default>
-          <el-button size="small" text type="primary">详情</el-button>
+        <template #default="{ row }">
+          <!-- 与手机端面板同源：可见性、文案全部由 rowActions(row) 决定 -->
+          <el-button
+            v-for="action in rowActions(row)"
+            :key="action.key"
+            size="small"
+            text
+            :type="action.type"
+            :disabled="action.disabled"
+            :title="action.hint || ''"
+            @click.stop="runRowAction(action.key, row)"
+          >
+            {{ action.label }}
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -87,7 +100,6 @@ const filters = reactive({ status: "" });
 const fetcher = (cursor) => listProgressTeams({ ...filters, cursor, limit: 50 });
 const { list, page, hasMore, loading, first, next, prev } = useCursorPage(fetcher);
 
-// useCursorPage 不吞异常：这里兜住，否则 403 只会变成一条无声的 unhandled rejection
 async function run(action) {
     try {
         await action();
@@ -123,10 +135,14 @@ const { activeRow, onContextMenu } = useRowLongPress({
     },
 });
 
-const actionSheetActions = computed(() => {
-    if (!activeRow.value) return [];
-    return [{ key: "detail", label: "查看详情", type: "primary" }];
-});
+// 桌面操作列与手机端面板共用同一份动作清单（这张表唯一的动作就是「详情」）
+function rowActions() {
+    return [
+        { key: "detail", label: "详情", type: "primary", hint: "进入队伍进度详情" },
+    ];
+}
+
+const actionSheetActions = computed(() => rowActions());
 
 const actionSheetTitle = computed(() => {
     const row = activeRow.value;
@@ -134,10 +150,15 @@ const actionSheetTitle = computed(() => {
     return `${row.name || "未命名队伍"}（队伍 #${row.teamId}）`;
 });
 
+// 桌面操作列与手机端面板共用的分发器：动作 key 见 rowActions()
+function runRowAction(key, row) {
+    if (key === "detail" && row) openTeam(row);
+}
+
 function onSheetSelect(key) {
     const row = activeRow.value;
     actionSheetVisible.value = false;
-    if (key === "detail" && row) openTeam(row);
+    runRowAction(key, row);
 }
 
 onMounted(() => run(first));

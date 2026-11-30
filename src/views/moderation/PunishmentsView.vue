@@ -115,14 +115,18 @@
         </el-table-column>
         <el-table-column v-if="!isMobile" label="操作" width="140" fixed="right">
           <template #default="{ row }">
+            <!-- 与手机端面板同源：可见性、可用性、文案全部由 rowActions(row) 决定 -->
             <el-button
+              v-for="action in rowActions(row)"
+              :key="action.key"
               size="small"
               text
-              :type="tab === 'banneds' ? 'primary' : 'success'"
-              :disabled="row.active === false"
-              @click="onAction(row)"
+              :type="action.type"
+              :disabled="action.disabled"
+              :title="action.hint || ''"
+              @click="runRowAction(action.key, row)"
             >
-              {{ tab === "banneds" ? "解封" : "解除禁言" }}
+              {{ action.label }}
             </el-button>
           </template>
         </el-table-column>
@@ -158,8 +162,7 @@ import { useRowLongPress } from "@/composables/useRowLongPress";
 import { useWorkbenchBadges } from "@/composables/useWorkbenchBadges";
 import RowActionSheet from "@/components/RowActionSheet.vue";
 
-// 处罚记录：GET /admin/mutes（staff + moderation.mute）与 GET /admin/banneds（admin）。
-// 两个接口都不分页（limit ≤ 200），行里没有记录 id —— 解禁 / 解封都用 targetType + 目标 id。
+// 处罚记录
 const auth = useAuthStore();
 // 在这里解禁 / 解封同样会让该主体的申诉工单办结，侧栏角标（open 数）要重算
 const { refresh: refreshBadges } = useWorkbenchBadges();
@@ -260,20 +263,23 @@ const { activeRow, onContextMenu } = useRowLongPress({
   },
 });
 
-const actionSheetActions = computed(() => {
-  const row = activeRow.value;
+// 桌面操作列与手机端面板共用同一份动作清单
+function rowActions(row) {
   if (!row) return [];
+  const isBan = tab.value === "banneds";
   const disabled = row.active === false;
   return [
     {
       key: "release",
-      label: tab.value === "banneds" ? "解封" : "解除禁言",
-      type: tab.value === "banneds" ? "primary" : "success",
+      label: isBan ? "解封" : "解除禁言",
+      type: isBan ? "primary" : "success",
       disabled,
       hint: disabled ? "该处罚已失效，无需解除" : "",
     },
   ];
-});
+}
+
+const actionSheetActions = computed(() => rowActions(activeRow.value));
 
 const actionSheetTitle = computed(() => {
   const row = activeRow.value;
@@ -283,10 +289,15 @@ const actionSheetTitle = computed(() => {
   return `${rowLabel(row)}（${kind} #${id}）`;
 });
 
+// 桌面操作列与手机端面板共用的分发器：动作 key 见 rowActions(row)
+function runRowAction(key, row) {
+  if (key === "release" && row) onAction(row);
+}
+
 function onSheetSelect(key) {
   const row = activeRow.value;
   actionSheetVisible.value = false;
-  if (key === "release" && row) onAction(row);
+  runRowAction(key, row);
 }
 
 async function onAction(row) {
