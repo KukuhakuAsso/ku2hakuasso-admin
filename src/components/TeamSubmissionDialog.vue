@@ -1,3 +1,4 @@
+<!-- 队伍提交记录对话框 -->
 <template>
     <el-dialog
         v-model="visible"
@@ -93,8 +94,6 @@
 
 <script setup>
 // 队伍答案记录：与玩家端「本队提交记录」是同一份数据（含答错与已解后的重复提交），
-// 但管理端必须走 GET /api/admin/progress/submissions —— 玩家端 GET /api/puzzle/:key/submissions
-// 由服务端强制 team_id，只能取到自己所在队伍，查不了任意队伍。
 import { computed, ref, watch } from "vue";
 import { listSubmissions } from "@/api/progress";
 import { useAuthStore } from "@/stores/auth";

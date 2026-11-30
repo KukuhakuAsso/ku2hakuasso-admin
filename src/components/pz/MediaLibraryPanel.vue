@@ -1,5 +1,5 @@
 <script setup>
-// 素材库：素材与题目分离（mistarg.2.3.0）后的管理中心。
+// 素材库：素材与题目分离后的管理中心。
 //
 // 子页签（按角色/权限显示）：
 //   · 我的素材  view=owner（默认）——自己名下全部素材（含已被收录公共的，便于撤回）
@@ -39,8 +39,7 @@ let seq = 0;
 
 function paramsOf(name) {
     if (name === "public") return { view: "public" };
-    // 收录候选必须看得到所有出题人的素材：view=usable 只覆盖「我名下 ∪ 公共」，
-    // 拿不到别人的候选，还会把已收录的公共素材混进来，故取全量后在前端筛。
+    // 收录候选需要看所有素材，前端再筛选出符合条件的行。
     if (name === "usable") return { view: "all" };
     if (name === "withdraw") return { view: "public", withdrawRequested: 1 };
     if (name === "all") return { view: "all" };

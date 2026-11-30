@@ -1,7 +1,6 @@
 import { onBeforeUnmount, ref } from "vue";
 
-// 手机端断点：样式里的 @media 与逻辑判断都认这一个值，
-// 免得样式换了一处、模板里的 v-if 还停在旧断点。
+// 手机端断点
 export const MOBILE_QUERY = "(max-width: 768px)";
 
 export function useMediaQuery(query) {

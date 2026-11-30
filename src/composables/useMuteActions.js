@@ -1,6 +1,4 @@
-// 禁言 / 解禁的界面状态（api-11-moderation-mute.md）。
-// 2026-10-17 重构后解禁按「目标」发起（players/:id/unmute、teams/:id/unmute），
-// 不再需要记录 ban_id；列表状态以 GET /admin/mutes 为准，前端不自己记账。
+// 禁言 / 解禁的界面状态
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -20,12 +18,9 @@ const LOOKUP_CONCURRENCY = 4;
 // rows: 表格当前展示的行（ref 数组）；列表被截断时用它决定要补齐哪些行
 export function useMuteActions(kind, onChanged = () => {}, { rows } = {}) {
     // 解除禁言 = 处罚撤销：申诉工单办结后侧栏角标（open 数）要立刻跟上
-    //（禁言 / 封禁本身不会改变来信待办数）
     const { refresh: refreshBadges } = useWorkbenchBadges();
     const muteDialog = reactive({ visible: false, target: null });
-    // accountId / teamId → 生效中的禁言行
     const muted = ref(new Map());
-    // 已确认「未禁言」的 id（只在列表被截断时逐行查过才有记录）
     const resolvedClear = ref(new Set());
     // 列表是否被截断：为 true 时，既不在 muted 也不在 resolvedClear 的主体状态未知
     const truncated = ref(false);
@@ -83,7 +78,7 @@ export function useMuteActions(kind, onChanged = () => {}, { rows } = {}) {
             // 还有没取回来的生效禁言：不能把这些主体当成「未禁言」
             truncated.value = Boolean(data?.hasMore);
             resolvedClear.value = new Set();
-            // 旧代登记的在途标记已无意义，留着只会挡住同一 id 在新代的查询
+            // 代次更新
             for (const [key, at] of inflight) {
                 if (at !== gen) inflight.delete(key);
             }
@@ -99,7 +94,6 @@ export function useMuteActions(kind, onChanged = () => {}, { rows } = {}) {
     }
 
     // 列表被截断时，用精确 id 过滤补齐展示行：
-    // 缺失的行若直接当「未禁言」，点下去就是重复禁言（覆盖处罚并重置申诉额度）
     async function resolveMutes(items) {
         if (!truncated.value) return;
         // 整个补查绑定在发起时的代际上

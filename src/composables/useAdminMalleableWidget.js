@@ -1,12 +1,6 @@
 // 可塑区组件的加载器：fetch → sha384 校验 → Blob → import() → customElements.whenDefined。
 //
-// 关键约束（api-12）：
-//   * 顺序不可换，校验不通过必须中止，绝不执行未通过校验的代码；
-//   * 组件包内联了自己的 Vue 运行时，跨边界只传纯数据（props）；
-//   * 同一 tag 已注册就不再下载。
-//
-// 与玩家端 useMalleableWidget 同口径，区别只在路径：管理端预览下发的是
-// /api/admin/pz/puzzle/:key/asset/:name/:version，由 fetchResource 统一换前缀并带鉴权。
+// 与玩家端 useMalleableWidget 同口径
 import { ref } from "vue";
 import { fetchResource } from "@/api/http";
 import { extractErrorMessage } from "@/config/errors";
@@ -75,8 +69,7 @@ export function useMalleableWidget() {
     let token = 0;
 
     async function ensure(asset) {
-        // 描述符失效（切题 / 组件被停用）：先作废在飞的加载（cancel() 推进 token），
-        // 否则它回来时 current === token 仍成立，会把**旧组件**挂到本应显示 fallback 的区域内
+        // 描述符失效（切题 / 组件被停用）：先作废在飞的加载
         if (!asset?.tag || !asset?.url) {
             cancel();
             tag.value = "";

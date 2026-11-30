@@ -1,9 +1,6 @@
 <script setup>
 // iframe 来源 allowlist（admin-only）：出题台右侧「外链来源」页签。
 //
-// 保存外链题（kind=iframe）时后端要求 url 的 origin 在这份**启用**列表里，
-// 不在 → 400 且 detail.fields 指向 malleable.url；存量题仍能正常加载（取题时回退原样 URL）。
-// 删除是软删（status=2，不物理删），POST 同一 origin 即可恢复。
 import { computed, getCurrentScope, onScopeDispose, ref, useId } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {

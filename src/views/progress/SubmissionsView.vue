@@ -63,7 +63,6 @@ const fetcher = (cursor) =>
     });
 const { list, page, hasMore, loading, first, next, prev } = useCursorPage(fetcher);
 
-// useCursorPage 不吞异常：这里兜住，否则 403 只会变成一条无声的 unhandled rejection
 async function run(action) {
     try {
         await action();

@@ -23,8 +23,6 @@ import {
 } from "vue";
 
 // 人机验证的通用包装（当前后端下发 Turnstile）。
-// 前端只认 reg/config 的 captcha.widget.driver / params 与 captcha.script，
-// 不按 mode 分支，也不解释 provider 细节。
 const props = defineProps({
     // reg/config 的 captcha 对象
     captcha: { type: Object, default: () => ({}) },

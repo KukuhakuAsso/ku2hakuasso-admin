@@ -1,3 +1,4 @@
+<!-- 进度矩阵视图 -->
 <template>
   <div class="page-card">
     <div class="filter-bar">
@@ -164,8 +165,7 @@ import { isStaleRequest, requestLatest, cancelChannel } from "@/api/http";
 import { useIsMobile } from "@/composables/useMediaQuery";
 import PageNav from "@/components/PageNav.vue";
 
-// 状态取值见 api-9-admin.md：matrix 缺省按「只看正常队伍（2）」处理，
-// 要拿全量必须显式传 0（与 /progress/teams 的缺省语义不同）
+// 状态取值
 const STATUS_OPTIONS = [
     { value: 2, label: "正常队伍" },
     { value: 3, label: "已禁言" },
@@ -174,7 +174,7 @@ const STATUS_OPTIONS = [
     { value: 0, label: "全部队伍" },
 ];
 
-// 后端分页上限 500；旧参数 limit_teams 已由 page/limit 取代
+// 后端分页上限 500
 const LIMIT_OPTIONS = [50, 100, 200, 500];
 
 const DEFAULT_FILTERS = {
@@ -201,9 +201,6 @@ const isMobile = useIsMobile();
 const TEAM_COL_WIDTH_DESKTOP = 180;
 
 // ---- 补齐表格右侧的空白 ----
-// 题目列都是固定宽度，列数少时总和会小于表格可视宽度，右边缘就会空一段；
-// 这里量出实际可视宽度（不含纵向滚动条），补一条等宽空列把边框铺满。
-// 需要横向滚动时剩余宽度 <= 0，不渲染这条列。
 const tableRef = ref(null);
 const tableBodyWidth = ref(0);
 let tableResizeObserver = null;
@@ -277,9 +274,7 @@ function parseTeamId() {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : NaN;
 }
 
-// 同一频道只让最后一次请求生效（见 api/http 的 requestLatest）：
-// 重置 / 改每页条数都可能在旧请求还在飞的时候再发一次，
-// 晚到的旧响应会覆盖分页与数据，还会提前把 loading 关掉、弹一条已过期请求的错误。
+// 同一频道只让最后一次请求生效
 const MATRIX_CHANNEL = "progress-matrix";
 
 async function load(target = page.value) {

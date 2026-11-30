@@ -8,9 +8,6 @@
 //
 // 与玩家端 `src/utils/errors.js` 保持同一套口径（两个子项目各自独立构建，无法共享源码）。
 // 本文件不属于请求层，只是错误体 → 展示文案 / 机读原因的纯函数，因此放在 config/ 下。
-//
-// 文件末尾另有「账号级处罚角色门槛」的判定（mistarg.2.2.3）与机读原因读取，
-// 前者只给按钮置灰与 title 用，不参与这里的错误体解析。
 
 const DEFAULT_ERROR_MESSAGE = "请求失败，请稍后重试";
 
@@ -36,9 +33,7 @@ export function resolveErrorPayload(source) {
     return source && typeof source === "object" ? source : {};
 }
 
-// 统一错误体形状（见 api.md 通用接入约定）：
-//   { ok: false, error: { code, message, detail: { fields, reason, reason_code, ... } } }
-// ApiError 的 detail 字段就是这里的 error 对象，所以再往下取一层才是 detail。
+// 统一错误体形状：
 export function errorDetail(source) {
     const payload = resolveErrorPayload(source);
     const detail = payload.error?.detail ?? payload.detail;
@@ -168,21 +163,14 @@ export function describeApiError(
 
 // ---------------------------------------------------------------------------
 // 机读原因（error.detail.reason_code）
-//
-// 有些接口同一个状态码对应多种业务含义（例如素材撤回的 409：既可能是
-// 「该素材不在公共区」也可能是「没有待审申请」），这类场景按 reason_code 分支。
-// 路径固定为 error.detail.reason_code（见上方 errorDetail）。
 // ---------------------------------------------------------------------------
 export function errorReasonCode(source) {
     return String(errorDetail(source)?.reason_code || "");
 }
 
 // ---------------------------------------------------------------------------
-// 账号级处罚的角色门槛（mistarg.2.2.3，2026-11-19）
-//
-// 后端只允许「角色等级严格低于自己」的账号被处罚：player < captain < staff < admin，
-// 命中时返回 403。前端只负责把按钮置灰并给出悬停原因；真被绕过就原样显示后端错误。
-// 解封 / 解禁（解除处罚）不受限；队伍级处罚口径不变，不走这里。
+// 账号级处罚的角色门槛
+// 后端只允许「角色等级严格低于自己」的账号被处罚
 // ---------------------------------------------------------------------------
 
 const ROLE_RANK = { player: 1, captain: 2, staff: 3, admin: 4 };

@@ -111,9 +111,7 @@ const filteredPuzzles = computed(() => {
     );
 });
 
-// 按目录分组（mistarg.2.4.1）：folders 是扁平列表（服务端按 ord,key 升序），
-// 题目用 folderKey 归组，null / 未知目录都进「未分组」。
-// 空目录与停用目录也展示（停用置灰），便于出题人知道有哪些目录可用。
+// 按目录分组
 const groupedPuzzles = computed(() => {
     const groups = (folders.value ?? []).map((folder) => ({
         key: folder.key,
@@ -134,8 +132,7 @@ const groupedPuzzles = computed(() => {
     return result;
 });
 
-// 目录分组的折叠状态（key 为目录 key，未分组用 ""）。
-// 搜索时不生效：命中结果可能藏在折叠的目录里，一律展开显示。
+// 目录分组的折叠状态
 const collapsedGroups = ref(new Set());
 
 function isGroupCollapsed(key) {
@@ -160,7 +157,6 @@ async function loadPuzzles() {
     try {
         const data = await listPuzzles();
         puzzles.value = data?.items ?? [];
-        // 2.4.1：一次拿到题目与目录，直接用于左侧分组（也为页面表单提供目录选项）
         if (Array.isArray(data?.folders)) folders.value = data.folders;
         // 默认选中第一题，省一次点击
         if (!selectedKey.value && puzzles.value.length) {
@@ -178,8 +174,7 @@ async function loadPuzzles() {
     }
 }
 
-// 主数据保存后静默重取列表：authorUsername、answer 只有列表接口才给，
-// 不动当前选中的题，避免中间栏被重置
+// 主数据保存后静默重取列表
 async function refreshList() {
     try {
         const data = await listPuzzles();
@@ -191,10 +186,6 @@ async function refreshList() {
 }
 
 // 逐行比对，字段完全没变的行沿用**原来的对象**。
-//
-// 不能整体替换：selectedRow 是 computed(() => puzzles.value.find(...))，
-// 数组一换，它就是新对象；而 PuzzleMetaForm 靠 watch(props.row) 决定要不要重置表单，
-// 于是「后台刷新」会被当成「换了一道题」——把另一道题正在编辑的未保存改动直接冲掉。
 function reuseUnchangedRows(fresh) {
     const current = new Map(puzzles.value.map((item) => [item.key, item]));
     return fresh.map((item) => {
@@ -210,7 +201,7 @@ function sameRow(a, b) {
     return keys.every((key) => Object.is(a[key], b[key]));
 }
 
-// 拉一次某题的服务端存档；404 / 空响应都落到空骨架（题目可能还没写过页面）
+// 拉一次某题的服务端存档
 async function fetchDetail(key) {
     try {
         const data = await getPuzzlePage(key);
@@ -221,8 +212,7 @@ async function fetchDetail(key) {
     }
 }
 
-// 每次切题都 +1；晚到的响应靠它判断自己是否已经被后来的操作取代。
-// 只比对 key 不够 —— A→B→A 时两次 key 相同，晚到的 A 仍会盖掉第二次的 A。
+// 选题代次，用于判断响应是否过期
 let selectSeq = 0;
 
 function isStale(seq, key) {
@@ -298,10 +288,6 @@ async function submitCreate() {
         });
         createOpen.value = false;
         keyword.value = "";
-        // 页面草稿此刻还不存在，直接进编辑，第一次「保存页面」才落库。
-        // 递增 seq：把还在飞的旧题请求作废，别让它落地；
-        // 但那条请求的 finally 会因此跳过收尾，这里必须自己把 loading 关掉，
-        // 否则新题一直被中间栏的加载遮罩盖着。
         selectSeq += 1;
         detailLoading.value = false;
         selectedKey.value = key;
@@ -448,7 +434,7 @@ async function onWidgetPublished({ name, referencesUpdated }) {
 
             <el-scrollbar v-loading="puzzleLoading" class="studio__list-body" always>
                 <p v-if="!filteredPuzzles.length" class="tip">没有匹配的题目</p>
-                <!-- 2.4.1：按目录分组（扁平列表，未分组放最后） -->
+                <!-- 按目录分组（扁平列表，未分组放最后） -->
                 <section
                     v-for="group in groupedPuzzles"
                     :key="group.key || 'ungrouped'"

@@ -1,11 +1,5 @@
 <script setup>
-// 服务端全量草稿预览（api-12 § 题目预览）。
-//
-// 与「预览描述」（本地前端渲染）不同：这里拿的是后端按玩家 view 形状组装的草稿，
-// 跳过进度解锁、停用题也能看、提示全部带正文，资源 URL 换成了管理端下发路径。
-//
-// 所有资源（封面 / 描述内联图 / 附件 / 组件 ESM）都需要 Authorization，
-// 原生标签带不上，统一走 blob（见 composables/useProtectedMedia、api/http.fetchResource）。
+// 服务端全量草稿预览。
 import { computed, ref, watch } from "vue";
 import { getPuzzlePreview } from "@/api/pz";
 import { extractErrorMessage, describeApiError } from "@/config/errors";

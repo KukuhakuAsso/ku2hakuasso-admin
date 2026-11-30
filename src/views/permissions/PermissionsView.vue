@@ -199,7 +199,7 @@ const permissionName = (code) =>
 const groupName = (code) =>
     catalog.value.groups.find((item) => item.code === code)?.name || code;
 
-// 文档 §9.12：只有 role=staff 的账号可以被授予权限组
+// 只有 role=staff 的账号可以被授予权限组
 const canGrant = computed(() => account.value?.role === "staff");
 const grantBlockedReason = computed(() => {
     if (!account.value) return "";
@@ -232,8 +232,7 @@ async function loadCatalog() {
     }
 }
 
-// 账号下拉：权限组只能授予 staff，这里按游标翻页取全量 staff 账号（接口示例：
-// GET /admin/players?role=staff&cursor=<上页 nextCursor>&limit=100）
+// 账号下拉
 async function loadStaffAccounts() {
     staffLoading.value = true;
     try {
@@ -263,7 +262,6 @@ function onAccountChange(value) {
 }
 
 // 账号详情请求的序号：只接受「最新一次请求且仍是同一个账号」的响应，
-// 避免切到 B 之后 A 的迟到响应让 grant/revoke 用 A 的授予状态、却作用到 B
 let accountSeq = 0;
 
 async function loadAccount() {

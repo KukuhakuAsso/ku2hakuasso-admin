@@ -1,11 +1,7 @@
 // 预览用的只读桥（pz-bridge@0.2 的 preview 模式）。
 //
-// 管理端预览不下发 runtime，也没有玩家侧的取题门禁，所以拿不到 /puzzle/:key/state：
 // 这里给出与玩家端同形的 pz 对象，但快照固定为空、rpc 直接 reject E_PREVIEW。
 // 出题人写的组件因此可以「无桥降级」之外再走一条明确的只读分支。
-//
-// 玩家端真正的读写桥在 vue-mistarg2anns/src/utils/pzBridge.js：两个子项目独立构建，无法共享源码，
-// 所以这里只复刻契约外壳与错误形状，不重复实现 CAS / 幂等 / 重试。
 
 export const PZ_BRIDGE_CONTRACT = "pz-bridge@0.2";
 

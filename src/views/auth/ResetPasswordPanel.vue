@@ -91,7 +91,7 @@ import { apiForgotPassword, apiResetPassword } from "@/api/auth";
 import { apiConfig } from "@/config/api";
 import { readApiError, validatePassword } from "@/utils/authValidation";
 
-// 找回 / 重置密码（api-4-authentication.md §4.5）：
+// 找回 / 重置密码：
 //   第一步 邮箱或用户名 + 人机验证 → 发重置邮件（响应恒定，不透露账号是否存在）；
 //   第二步 用邮件里的令牌 + 新密码重置。令牌可从邮件链接自动带入，也可手动粘贴。
 const props = defineProps({

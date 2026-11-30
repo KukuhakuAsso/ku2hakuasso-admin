@@ -1,10 +1,5 @@
 <script setup>
 // 工单状态条：站内信详情抽屉与求提示展开行共用。
-//
-// 只负责展示 + 一个「退出/标记未处理」入口，所有判定都由调用方算好传进来：
-//   · canRelease 由调用方判断（处理中 + 我是处理人 / admin 强制退回）
-//   · 超时直接用服务端字段（overdue / pendingOverdue / processingOverdue），
-//     不在前端拿 ageHours 自己算，避免与服务端 SLA 配置不一致
 import { computed } from "vue";
 import { ElButton, ElTag } from "element-plus";
 import {

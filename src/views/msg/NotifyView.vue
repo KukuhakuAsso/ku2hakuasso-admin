@@ -323,8 +323,6 @@ const route = useRoute();
 const MAX_RECIPIENTS = 50;
 
 // ---- 页签（四个功能合并成一页） ----
-// 定向通知 → msg.notify.send；官方公告 / 公告历史 → msg.announce.publish；
-// 内部公告 → 仅 admin（后端不挂权限码，只校验角色）。admin 由 can() 直通。
 const canNotify = computed(() => auth.can("msg.notify.send"));
 const canAnnounce = computed(() => auth.can("msg.announce.publish"));
 
@@ -356,8 +354,6 @@ watch(
     { deep: true },
 );
 
-// 同一路由内只改 query（如 ?tab= 变化）不会重建实例，
-// setup 只跑一次，所以 query 变化要单独接住
 watch(
     () => route.query.tab,
     (tab) => {
@@ -390,7 +386,7 @@ function playerLabel(item) {
     return `${item.username || "（无用户名）"}${no}（#${item.id}）`;
 }
 
-// 只保留已选中的账号：el-select 的 label 依赖选项对象，丢了已选值会退化成裸 id
+// 只保留已选中的账号：el-select 的 label 依赖选项对象
 function keepSelectedPlayers() {
     const selected = new Set(accountIds.value);
     playerOptions.value = playerOptions.value.filter((item) =>
@@ -399,7 +395,6 @@ function keepSelectedPlayers() {
 }
 
 // 本次搜索结果整体替换旧结果（仅保留已选中的账号）：
-// 否则先搜 Alice 再搜 Bob，未选中的 Alice 仍会留在下拉里；无结果时也会残留上一次的列表
 function mergePlayers(items) {
     const selected = new Set(accountIds.value);
     const map = new Map(
@@ -631,11 +626,9 @@ watch(
     activeTab,
     (tab) => {
         // 定向通知页签：权限晚到（挂载时没有 msg.notify.send，之后快照更新才拿到）时补拉队伍，
-        // 也顺带给了「上次加载失败 → 切走再切回」一个重试入口；已经拉全过则是空操作。
-        // 必须判 canNotify：没有该权限时 activeTab 也会回落到 "notify"，不能因此去翻全部队伍
+        // 也顺带给了「上次加载失败 → 切走再切回」一个重试入口
         if (tab === "notify" && canNotify.value) loadTeams();
         // loading 挡「请求在飞时来回切页签」，historyLoaded 挡「已经成功加载过」。
-        // 失败时不置位，切回该页签就会重试——空列表的分页按钮全是禁用的，没有别的入口
         if (tab !== "history" || historyLoaded.value || loading.value) return;
         first()
             .then(() => {
@@ -697,9 +690,7 @@ function openInternalHistory() {
     router.push({ path: "/letters/messages", query: { channel: "internal" } });
 }
 
-// 队伍收件人只服务「定向通知」页签：没有该权限就不必翻完全部队伍。
-// 权限快照是异步来的（登录 / 401 刷新都会同步一次 account），所以不能只在挂载时判一次：
-// 从「没有 msg.notify.send」变成「有」时要补拉（immediate 覆盖挂载时就有权限的情况）
+// 队伍收件人只服务「定向通知」页签
 watch(
     canNotify,
     (value) => {

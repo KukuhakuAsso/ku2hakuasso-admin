@@ -198,16 +198,7 @@ const key = (value) => encodeURIComponent(String(value ?? ""));
 /**
  * 出题台预览的题目对象（`getPuzzlePreview()` 的 `data.puzzle`）。
  *
- * 字段 / 嵌套 / 语义与玩家 `GET /api/puzzle/:key` 的 `PuzzleView` 一致
- * （见 `vue-mistarg2anns/src/api/puzzle.js`），差别只有三点：
- * 1. 资源 URL 换成管理端预览路径 —— `/api/puzzle/media/<id>` →
- *    `/api/admin/pz/media/<id>`，`/api/puzzle/asset/<n>/<v>` →
- *    `/api/admin/pz/puzzle/<key>/asset/<n>/<v>`；这些地址都要带令牌取 blob，
- *    不能直接塞给 `<img src>`；
- * 2. 语义是**全量草稿**：跳过进度解锁、停用题也能预览、`solved` 恒为 `false`、
- *    提示全部 `unlocked` 且带正文；
- * 3. 没有队伍上下文，`teamProgress` 与 `runtime` **不下发**
- *    （预览桥因此固定为只读，见 `utils/previewPzBridge.js`）。
+ * 字段 / 嵌套 / 语义与玩家 `GET /api/puzzle/:key` 的 `PuzzleView` 一致。
  *
  * @typedef {Object} PuzzlePreview
  * @property {string} key 题目 key
@@ -286,6 +277,7 @@ const key = (value) => encodeURIComponent(String(value ?? ""));
 
 /**
  * 出题草稿（`getPuzzlePage()` 解包后的 `data.puzzle`）。
+ *
  * @typedef {Object} PuzzlePageDraft
  * @property {string} key 题目 key
  * @property {string} title 标题
@@ -293,8 +285,12 @@ const key = (value) => encodeURIComponent(String(value ?? ""));
  * @property {number} rev 页面版本号
  * @property {string|null} folderKey 所属目录；`null` = 未分组
  * @property {Object} unlock 解锁规则（默认 `{ kind: "sequence" }` = 同目录上一题答对后解锁）
- * @property {Object} [page] 四元素：`description` / `cover` / `malleable` / `attachments`，
- *   素材以 `assetId` 原始引用返回，便于编辑
+ * @property {Object} [page] 页面四元素；缺省或只含其中几项都正常
+ * @property {string} [page.description] 受限 Markdown 源文本
+ * @property {Object} [page.cover] 封面；有 cover 时 `assetId` / `alt` 必有，
+ *   `ratio` 缺省 `16:9`，`progressAssetId` 为完成态封面
+ * @property {Object} [page.malleable] 可塑区；`kind` 必有，`props` 缺省 `{}`，`minHeight` 缺省 320
+ * @property {Array} [page.attachments] 附件列表，素材以 `assetId` 原始引用返回，便于编辑
  */
 
 /**

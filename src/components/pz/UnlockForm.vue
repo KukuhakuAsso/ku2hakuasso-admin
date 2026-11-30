@@ -1,10 +1,5 @@
 <script setup>
 // 解锁规则编辑器：对应 api-12 的 unlock 对象。
-//
-// kind:
-//   sequence（默认，同目录上一题答对后解锁）/ always / count（已解数阈值）
-//   keys（指定题目集合全部答对）/ handler（服务端已注册的判定函数）
-// extra: 额外条件 { handler, params }，与主规则 AND。
 import { ref, watch } from "vue";
 
 const props = defineProps({

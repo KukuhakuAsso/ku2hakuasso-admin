@@ -1,6 +1,5 @@
 <script setup>
 // 五元素编辑：封面 → 描述 → 可塑区 → 附件，外加目录归属与解锁规则。
-// 标题不在这里（仍走 PUT /admin/puzzles/:key，避免两个真源）。
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { putPuzzlePage } from "@/api/pz";
@@ -36,7 +35,6 @@ const unlockRef = ref(null);
 const previewOpen = ref(false);
 const serverPreviewOpen = ref(false);
 
-// 服务端预览读的是**已保存**的草稿，本地未保存的改动不在里面 —— 打开前先说清楚
 function openServerPreview() {
     const current = snapshot();
     if (!initialized || current === null || current !== syncedPayload) {
@@ -61,7 +59,8 @@ function emptyModel() {
     };
 }
 
-// 后端返回的 page 可能缺字段，这里补齐成可直接绑定的形状
+// page 及内部键都可能缺席
+// 这里逐层补齐成可直接绑定的形状
 function toModel(detail) {
     const page = detail?.page ?? {};
     return {

@@ -1,3 +1,4 @@
+<!-- 进度队伍详情视图 -->
 <template>
   <div class="page-card">
     <div class="toolbar">

@@ -1,7 +1,5 @@
 <script setup>
-// 素材预览：预览下发走 GET /api/admin/pz/media/:id（admin 任意；出题人自己的全部素材 +
-// 任何公共素材；其余 403；不存在/停用 404；成功 302 到签名地址）。
-// 该地址要带 Bearer，原生标签放不出请求头，所以图片/音视频由 useProtectedMedia 取字节转 blob。
+// 素材预览
 import { computed } from "vue";
 import PreviewAttachment from "@/components/pz/PreviewAttachment.vue";
 

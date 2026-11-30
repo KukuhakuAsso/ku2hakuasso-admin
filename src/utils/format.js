@@ -35,7 +35,7 @@ export function fmtJson(v) {
     }
 }
 
-// 账号状态（2026-10-17 起统一口径）：1=已注销（读侧当不存在）、2=正常、3=禁言、4=封禁
+// 账号状态：1=已注销（读侧当不存在）、2=正常、3=禁言、4=封禁
 export const ACCOUNT_STATUS = {
     1: { label: "已注销", type: "info" },
     2: { label: "正常", type: "success" },
@@ -43,7 +43,7 @@ export const ACCOUNT_STATUS = {
     4: { label: "已封禁", type: "danger" },
 };
 
-// 队伍状态（2026-10-17 起与账号口径对齐）：1=已解散（读侧当不存在）、2=正常、3=禁言、4=封禁
+// 队伍状态：1=已解散（读侧当不存在）、2=正常、3=禁言、4=封禁
 export const TEAM_STATUS = {
     1: { label: "已解散", type: "info" },
     2: { label: "正常", type: "success" },
@@ -98,9 +98,7 @@ export function statusMeta(status, map) {
     return map[status] || { label: `未知(${status})`, type: "info" };
 }
 
-// 工单状态（2026-11-12 迁移 0041，api-9 §站内信与公告接口）。
-// open / closed 是**列表筛选**用的聚合值（open = pending + processing，closed = done + superseded），
-// 不会出现在 ticket.status 里；ticket.status 只有下面四项。
+// 工单状态
 export const TICKET_STATUS = {
     pending: { label: "待处理", type: "warning" },
     processing: { label: "处理中", type: "primary" },
@@ -108,8 +106,7 @@ export const TICKET_STATUS = {
     superseded: { label: "已被接续", type: "info" },
 };
 
-// 工单类型：普通来信、求提示的两次动作、以及两类申诉（2.2.0 起申诉也进工单）。
-// 缺项会让详情里的工单条显示成「未知(kind)」，新增类型时记得同步这里。
+// 工单类型
 export const TICKET_KIND = {
     mail: { label: "来信", type: "info" },
     hint_quote: { label: "求提示 · 报价", type: "success" },
@@ -164,7 +161,7 @@ export function isTicketMine(ticket, account) {
     return account?.username ? String(raw) === String(account.username) : false;
 }
 
-// 审计动作清单（api-9-admin.md §9.7）：动作名是契约，后端将来新增的动作按原文展示
+// 审计动作清单：动作名是契约，后端将来新增的动作按原文展示
 export const AUDIT_ACTIONS = {
     "player.warn": "警告玩家",
     "player.ban": "封禁玩家",

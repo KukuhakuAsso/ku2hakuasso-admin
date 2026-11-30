@@ -1,9 +1,5 @@
 <script setup>
-// 素材上传（sign → PUT 直传 → confirm 登记），本题面板与素材库共用。
-//
-// mistarg.2.3.0 起 sign / confirm 不再带 puzzleKey，归属由 scope / ownerId / objectKey 决定：
-//   * 普通 staff 只能落到自己的私有区；
-//   * admin 可直传公共区（scope=public），或用 ownerId 代传到指定出题人名下（私有）。
+// 素材上传 本题面板与素材库共用。
 import { computed, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { useAuthStore } from "@/stores/auth";

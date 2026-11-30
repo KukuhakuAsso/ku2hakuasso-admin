@@ -3,23 +3,11 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 // 长按判定：480ms 内不动就成立；手指移动超过 10px 视为滚动 / 横滑，直接取消。
 const LONG_PRESS_MS = 480;
 const MOVE_TOLERANCE_PX = 10;
-// 长按松手后浏览器还会补发一次 click（有的行点击是「进入详情」）：
-// 这段时间内的 click 一律拦掉，避免面板背后又跳一次页面。
+// 长按松手后浏览器还会补发一次 click
 const CLICK_SUPPRESS_MS = 700;
 
 /**
  * 手机端「长按整行」。
- *
- * 窄屏上操作列会把表格撑得很宽、要横向滚很久才能点到，所以干脆不渲染，
- * 改成在行上长按从底部弹出操作面板（动作与桌面端操作列同源）。
- *
- * 用法：把 el-table 的 ref 传进来，行对象从 activeRow 取；
- * 触屏监听由这里直接挂在表格根元素上（passive，不影响滚动），安卓的长按
- * contextmenu 由 @row-contextmenu 兜底。长按成立后松手浏览器补发的那次 click
- * 会被抑制，所以「点行 = 进入详情」的表格也可以安全地用长按出面板。
- *
- * 注意：靠「tr 序号 ↔ 数据序号」对应行。两张表都是平铺数据；真出现隐藏行 / 展开行
- * 导致行数对不上时宁可不响应，也不猜错处罚对象。
  */
 export function useRowLongPress({ tableRef, getRows, isMobile, onLongPress }) {
     const activeRow = ref(null);

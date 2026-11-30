@@ -2,7 +2,6 @@
 // 源码编辑器：CodeMirror 5（vue mode），包装成 v-model 可直接用的输入框。
 //
 // 语言固定为 vue（<template>/<script setup>/<style> 三段都能高亮），
-// 因为出题台只编辑单文件组件源码；需要换语言时传 mode 覆盖即可。
 import { computed } from "vue";
 import { VueCodemirror } from "codemirror-editor-vue3";
 import "codemirror/lib/codemirror.css";

@@ -32,9 +32,6 @@ const routes = [
       },
       {
         // 站内信工作台：原来的「提示工作台」「申诉工作台」已并入本页
-        //（抽屉里按邮件来源给提示 / 申诉动作面板），所以只保留这一条子路由。
-        // 这条分组记录不挂 component —— Vue Router 渲染时会跳过没有 components 的
-        // matched 记录，子页面仍直接渲染进 AdminLayout 的 router-view。
         path: "letters",
         children: [
           {
@@ -47,16 +44,14 @@ const routes = [
         ],
       },
       {
-        // 定向通知与公告：定向通知（msg.notify.send）、官方公告发布 + 公告历史
-        // （msg.announce.publish）、内部公告（仅 admin）合并在同一页的四个页签里，
-        // 页内再按权限逐个收口；这里只判断「至少能看一个页签」。
+        // 定向通知与公告
         path: "notify",
         name: "notify",
         component: () => import("@/views/msg/NotifyView.vue"),
         meta: { requiresNotifyOrAnnounce: true },
       },
       {
-        // 处罚记录：禁言列表需 moderation.mute；封禁列表仅 admin（页内再按权限分页签）
+        // 处罚记录：禁言列表需 moderation.mute；封禁列表仅 admin
         path: "punishments",
         name: "punishments",
         component: () => import("@/views/moderation/PunishmentsView.vue"),
@@ -135,8 +130,6 @@ router.beforeEach((to) => {
   }
   if (!auth.isAuthenticated) return "/login";
   // 已知角色但不是 staff（如刚注册出来的玩家账号）：清掉后台会话回登录页。
-  // 否则把非 staff 送回 /dashboard 会与这条守卫自身形成死循环（页面全白）。
-  // 角色未知（仅有令牌、快照还没同步回来）时先放行，等接口或 syncAccount 给出结论。
   if (auth.account && !auth.isStaff) {
     auth.reset();
     return "/login";

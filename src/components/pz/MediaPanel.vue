@@ -1,10 +1,5 @@
 <script setup>
-// 本题素材面板（逐题）：两个子视图
-//   · 本题可用 view=puzzle —— 该题作者的私有素材 + 公共素材（与保存校验同口径），
-//     行带 usedInPage / marked，可直接「标记本题」；
-//   · 本题已使用 view=used —— 页面引用 ∪ 本题标记，失效引用高亮并可取消标记清理。
-//
-// mistarg.2.4.0：标记只服务查询/展示，不参与渲染、保存校验与玩家下发。
+// 本题素材面板（逐题）
 import { computed, getCurrentScope, onScopeDispose, ref, useId, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { listMedia } from "@/api/pz";
@@ -33,7 +28,6 @@ const REASON_LABEL = {
 };
 
 // 切题代际守卫：一个面板实例一个频道。
-// 只比对 key 不够 —— A→B→A 时两次 key 相同，迟到的第一次 A 仍会盖掉第二次 A 的结果。
 const abortKey = `pz-media#${useId()}`;
 if (getCurrentScope()) {
     onScopeDispose(() => cancelChannel(abortKey));
@@ -56,8 +50,7 @@ async function load() {
         return;
     }
 
-    // 可用视图先清空并把空清单抛给父级：切题/加载期间，旧题的素材不能再留在
-    // 封面与附件下拉里被选中（保存时会被后端以「素材不可引用」拒绝）
+    // 可用视图先清空并把空清单抛给父级
     const viewAtStart = mediaView.value;
     if (viewAtStart === "puzzle") {
         items.value = [];

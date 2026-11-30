@@ -1,12 +1,4 @@
 // 受保护素材 → 可直接放进 <img>/<audio>/<video> 的 blob URL。
-//
-// 管理端预览里的封面 / 描述内联图 / 附件都走 /api/admin/pz/media/:id，需要 Authorization 头；
-// 原生标签发不出这个头，只能由 JS 取回二进制再转 blob。
-//
-// 与玩家端 useMediaObjectUrl 同口径（两个子项目各自独立构建，无法共享源码）：
-//   * 缓存按后端下发的原始路径复用，引用计数归零时释放；
-//   * 撤销挂在 promise 上 —— 下载还没回来就释放时，等它回来再撤销。
-//     否则那个 blob URL 会变成没人持有也没人撤销的孤儿，内存直到标签页关闭才释放。
 import { computed, onBeforeUnmount, ref, unref, watch } from "vue";
 import { fetchResource } from "@/api/http";
 
@@ -53,8 +45,7 @@ function addRetryHandler(path, handler) {
 // 当前失败中的素材路径（响应式）。界面用它决定是否显示重试入口。
 export const failedMediaPaths = computed(() => failedPaths.value);
 
-// 重试失败的素材：paths 为空表示全部；不传则重试所有失败项。
-// 只挑「确实处于失败态」的消费者，成功的不重新下载。
+// 重试失败的素材
 export function retryFailedMedia(paths = null) {
     const targets = paths ? new Set(paths) : null;
     for (const [path, handlers] of [...retryHandlers]) {
@@ -65,8 +56,6 @@ export function retryFailedMedia(paths = null) {
 }
 
 // 获取素材的 blob URL，并管理引用计数。
-// 返回值是「这条记录」本身：调用方必须持有它，释放时交回来（见 release）。
-// fresh=true 用于「用户点重试」：不沿用失败记录，立刻重新发起。
 function acquire(path, { fresh = false } = {}) {
     let record = cache.get(path);
 
@@ -75,8 +64,7 @@ function acquire(path, { fresh = false } = {}) {
         if (cache.get(path) === record) cache.delete(path);
         record = null;
     }
-    // 显式重试：失败记录不再复用。成功记录不在这里处理 ——
-    // 调用方 clear() 之后引用归零，缓存项已按正常路径释放。
+    // 显式重试
     if (record?.failedAt && fresh) {
         if (cache.get(path) === record) cache.delete(path);
         record = null;
@@ -94,8 +82,7 @@ function acquire(path, { fresh = false } = {}) {
         })();
         record = { path, promise, refs: 0, failedAt: 0 };
         cache.set(path, record);
-        // 失败先留着（让同时期的消费者看到同一份失败），过了 TTL 再从表里摘掉，
-        // 之后挂载的消费者才会重新发起请求
+        // 失败先留着
         promise.catch(() => {
             record.failedAt = Date.now();
             setTimeout(() => {
@@ -108,10 +95,6 @@ function acquire(path, { fresh = false } = {}) {
 }
 
 // 释放「自己持有的那条记录」（不是「当前路径对应的记录」）。
-//
-// 按路径去缓存里重查是错的：请求失败时缓存项会被删掉，别人重试会建一条新记录，
-// 这时旧消费者再按路径释放，减到的是别人的计数，refs 归零后就把别人还在用的
-// blob URL 撤销了（图直接裂开，status 却还停在 ready）。
 function release(record) {
     if (!record) return;
     record.refs -= 1;
@@ -121,9 +104,7 @@ function release(record) {
     record.promise.then((url) => URL.revokeObjectURL(url)).catch(() => {});
 }
 
-// 非组件场景（如 Markdown 正文里的图片）复用同一份缓存与引用计数。
-// 与 useMediaObjectUrl 一样持有「记录」而不是路径：释放时必须还回同一条，
-// 否则失败重试后可能减到别人新建记录的计数，把还在用的 blob 撤销掉（图直接裂开）。
+// 非组件场景复用同一份缓存与引用计数。
 export function acquireMediaRecord(path, options) {
     return acquire(path, options);
 }
@@ -138,15 +119,12 @@ export function useMediaObjectUrl(source) {
     const src = ref("");
     const status = ref("idle"); // idle | loading | ready | error
     const error = ref("");
-    // 当前持有的是哪一条记录（不是路径）：释放时必须还回同一条，
-    // 否则失败重试后可能减到别人新建记录的计数，把还在用的 blob 撤销掉。
+    // 当前持有的是哪一条记录
     let activeRecord = null;
     // 释放时要把自己在「失败计数」和「重试句柄」里的登记一起撤掉
     let unregisterRetry = null;
     let failedPath = "";
-    // 加载代次：只有最新一次 load 能改状态与失败计数。
-    // A → 空 → A 会复用同一条记录（activeRecord 相同），只比记录身份会让两个
-    // rejection 处理器都通过，failedCounts 被 +2 而 clear() 只 -1，路径永久残留。
+    // 加载代次
     let loadSeq = 0;
 
     // getter 与 ref 都要能读到最新值：unref 只解包 ref，函数需要主动调用。
@@ -182,8 +160,6 @@ export function useMediaObjectUrl(source) {
 
         try {
             const url = await record.promise;
-            // 用记录身份而不是路径判断：A→B→A 这种来回切换时路径会重复，
-            // 只比路径会把迟到的旧响应写进新状态；loadSeq 再挡掉复用同一记录的旧加载。
             if (my !== loadSeq || activeRecord !== record) return;
             src.value = url;
             status.value = "ready";
@@ -208,15 +184,13 @@ export function useMediaObjectUrl(source) {
     };
 }
 
-// Markdown 正文里的受保护图片：渲染器只输出 data-media-path 占位，
-// 这里在 DOM 更新后用 blob URL 回填 src。
+// Markdown 正文里的受保护图片
 const MEDIA_SELECTOR = "img[data-media-path]";
 
 export function useMarkdownMedia(containerRef, htmlRef) {
-    // 本组件持有的素材记录（不是路径）：同一条素材在正文里出现多次就持有多个引用。
-    // 必须持记录而不是路径——失败后别人重试会建新记录，按路径释放会减到别人的计数。
+    // 本组件持有的素材记录
     let records = [];
-    // 内容代号：切题 / 卸载后，迟到的响应不能再往已被替换的节点上写
+    // 内容代号
     let generation = 0;
 
     function releaseAll() {
@@ -224,7 +198,7 @@ export function useMarkdownMedia(containerRef, htmlRef) {
         records = [];
     }
 
-    // 逐个节点取图并回填；失败不抛错，只把状态标成 error 让 alt 文本接管占位
+    // 逐个节点取图并回填
     function loadNode(node, gen) {
         const path = String(node.getAttribute("data-media-path") || "").trim();
         if (!path) return;

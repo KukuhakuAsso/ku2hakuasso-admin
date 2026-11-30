@@ -1,8 +1,5 @@
 <script setup>
 // 预置提示维护（api-10 §10.12）：整表保存，数组顺序即 ord。
-//
-// 与「提示工作台」（人工求提示的报价 / 答复）完全分开：这里只维护挂在这道题上的提示条目。
-// 保存成功会让题目 page_rev +1，所以要把新 rev 回传给出题台。
 import { getCurrentScope, onScopeDispose, ref, useId, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getPuzzleHints, putPuzzleHints } from "@/api/pz";
@@ -36,9 +33,6 @@ function toModel(list) {
 }
 
 // 切题代际守卫：一个面板实例一个频道。
-// 只比对 key 不够 —— A→B→A 时两次 key 相同，迟到的第一次 A 仍会盖掉第二次 A 的结果，
-// 而这里的数据一保存就会写回服务端（用错题的 rev / 提示列表覆盖），必须先按序号作废。
-// 每个实例一个频道（`<script setup>` 里的计数器每个实例都会重置成 0，会互相 abort）
 const abortKey = `pz-hints#${useId()}`;
 if (getCurrentScope()) {
     onScopeDispose(() => cancelChannel(abortKey));
@@ -99,7 +93,6 @@ function moveHint(index, offset) {
     hints.value.splice(target, 0, item);
 }
 
-// 前端先按 api-10 的约束自检，避免只拿到一个笼统的 400
 function validate() {
     if (hints.value.length > MAX_HINTS) {
         return `每题最多 ${MAX_HINTS} 条提示`;
@@ -168,12 +161,10 @@ async function save() {
     }
 
     saving.value = true;
-    // 目标在「点保存这一刻」确定：请求体里的 key 与 payload 必须属于同一道题
+    // 代次问题
     const key = props.puzzleKey;
     try {
         const data = await putPuzzleHints(key, payload());
-        // 保存期间切了题：这份结果只属于原来那道题，写进当前面板就会变成
-        // 「A 的提示 / rev 覆盖 B」，再点一次保存还会把 A 的列表整表写进 B。
         if (key !== props.puzzleKey) return;
         rev.value = data?.rev ?? rev.value + 1;
         // 以服务端返回为准：新增的提示会拿到 id，ord 已按顺序重排

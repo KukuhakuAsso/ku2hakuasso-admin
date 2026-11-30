@@ -40,8 +40,6 @@ export function describeTicketError(error) {
         };
     }
 
-    // 2.2.0 起详情 GET 改为纯读，未接单时用 403 + 这个原因码（回复类接口仍是 409）；
-    // 两个状态码同一个原因码，都要认。
     if ((status === 403 || status === 409) && reason === "TICKET_NOT_CLAIMED") {
         return {
             action: TICKET_ERROR_ACTION.CLAIM,
@@ -91,7 +89,7 @@ export function describeTicketError(error) {
     return null;
 }
 
-// 接单：幂等（本人重复调用不算错）。已被他人持有 → 返回 descriptor 交给调用方提示。
+// 接单
 export async function claimTicketQuietly(ticketId) {
     try {
         const data = await claimTicket(ticketId);

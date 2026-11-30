@@ -1,21 +1,10 @@
 import { getCurrentScope, onScopeDispose, ref } from "vue";
 import { cancelChannel, isStaleRequest, requestLatest } from "@/api/http";
 
-// 每个实例一个频道名：同一个页面里可能有多个列表（例如队伍进度 + 提交历史），
-// 它们各自「最新一次生效」，互不干扰。
+// 每个实例一个频道名
 let pageSeed = 0;
 
-// 游标分页组合式函数（后端返回 nextCursor / hasMore）
-// fetcher(cursor, { signal }) => Promise<{ [listKey]: [], nextCursor, hasMore }>
-//
-// 代际守卫（旧响应覆盖新结果的一类）：
-//   · 同一实例的请求走 requestLatest(abortKey, …)：新的一发就把旧的 abort，
-//     并在响应回来时再比一次「我还是不是最新的一次」；
-//   · 被取代的那次按 stale 处理（不是错误），这里静默返回当前列表，
-//     调用方的 `.catch(toast)` 不会因为一次取消就弹提示；
-//   · loading 只由最新一次关掉，否则旧请求收尾会把新请求的转圈关掉。
-// fetcher 的第二个参数是可选的：现有 fetcher 忽略它也不影响正确性，
-// 想顺便省掉往返的可以把 signal 透给 get(path, params, { signal })。
+// 分页功能实现，并且附带分页状态管理，处理并发问题
 export function useCursorPage(fetcher, { listKey = "items", channel } = {}) {
     const list = ref([]);
     const nextCursor = ref(null);

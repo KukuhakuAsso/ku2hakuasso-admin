@@ -1,3 +1,4 @@
+<!-- 队伍管理视图 -->
 <template>
   <div class="page-card">
     <div class="filter-bar">

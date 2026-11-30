@@ -235,8 +235,6 @@ const { badges, refresh: refreshBadges, startPolling, stopPolling, reset: resetB
     useWorkbenchBadges();
 
 // 每一路都按权限决定是否请求：没权限的项不该发请求（会 403）。
-// 站内信工作台是一个整体（来信 / 求提示 / 申诉都在这一个页面里，角标也只有一个数），
-// 所以这里只判断「有没有任一处理权限」；至于各类型算多少，由后端按权限累加后给顶层 open。
 const canSeeTicketBadge = computed(
     () =>
         auth.can("msg.feedback.handle") ||

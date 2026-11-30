@@ -1,9 +1,5 @@
 <script setup>
 // 组件面板：两步发布 —— ① 取上传地址直传 .vue 原文 → ② 编译并登记。
-//
-// 版本号由服务端分配并自动递增（1.0.0 → 1.0.1），前端不再填版本；
-// 发布后引用旧版本的题目会被自动改到新版本（这些题目的 page_rev 会 +1），
-// 每个组件只保留最新 ESM，Vue 源码留最近 3 版 —— 更早的源码不可再读取。
 import { computed, getCurrentScope, onScopeDispose, ref, useId } from "vue";
 import { ElMessage } from "element-plus";
 import {
@@ -75,8 +71,6 @@ function importFile(event) {
 }
 
 // 每次「读取源码」都 +1：两行可以同时点，靠它丢弃迟到的响应。
-// 否则先点的 A 后返回时，会把编辑区和组件名一起盖回 A ——
-// 用户以为在改 B，点发布却发布了 A。
 let sourceSeq = 0;
 
 // 读取源码期间同样要锁住会改动草稿的控件：迟到的响应会把这期间输入的内容
@@ -120,9 +114,7 @@ async function compile() {
         return;
     }
 
-    // 发布期间编辑器、载入 .vue、读取源码都可能被操作（下面会把它们禁掉，
-    // 但这里再固化一份才算真正安全）：本次要发的源码与备注先快照成 Blob，
-    // 校验、签名、上传全用同一份，避免「签的是这份、传的是另一份」。
+    // 固化一份代码，防止被后续编辑或异步操作覆盖
     const payload = new Blob([source.value], { type: "text/plain; charset=utf-8" });
     if (payload.size > MAX_SOURCE_BYTES) {
         ElMessage.error("源码不能超过 128KB");
@@ -142,7 +134,7 @@ async function compile() {
         const upload = signed?.upload;
         if (!upload?.url) throw new Error("未获取到上传地址");
 
-        // 2) 直传 .vue 原文（不经过后端）
+        // 2) 直传 .vue 原文
         await uploadToSignedUrl(upload, payload, (value) => {
             progress.value = value;
         }).promise;
