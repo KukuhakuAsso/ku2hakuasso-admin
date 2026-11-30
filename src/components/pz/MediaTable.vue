@@ -1,13 +1,5 @@
 <script setup>
 // 素材表格：本题素材面板与「素材库」各子页签共用。
-//
-// 只负责展示 + 行内动作；取数由调用方决定 view：
-//   puzzle → 本题可用（行带 usedInPage / marked，可「标记本题 / 取消标记」）
-//   used   → 本题已使用（行带 sources / invalid / invalidReason）
-//   owner / public / usable / all → 素材库的各子页签
-//
-// 权限口径（mistarg.2.3.0）：私有素材本人或 admin 可改；公共素材只有 admin 能改，
-// 作者只能申请撤回。撤回影响面用 withdrawImpact（2.4.0 起取代 referencedBy* 字段）。
 import { computed, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
@@ -72,8 +64,6 @@ const emptyText = computed(() => {
 });
 
 // ---- 手机端行操作面板（行尾「⋯」触发）----
-// 桌面操作列是 240px 的固定列，窄屏下会把文件/归属这些中间列压没，
-// 所以在手机上收成 64px 的「⋯」，点开是底部动作面板。
 const isMobile = useIsMobile();
 const sheet = reactive({ visible: false, row: null });
 
@@ -202,9 +192,8 @@ function openPreview(row) {
     preview.visible = true;
 }
 
-function onSheetSelect(key) {
-    const row = sheet.row;
-    sheet.visible = false;
+// 桌面操作列与手机端面板共用的分发器：动作 key 见 rowActions(row)
+function runRowAction(key, row) {
     if (!row) return;
     if (key === "preview") openPreview(row);
     else if (key === "mark") markForPuzzle(row);
@@ -216,7 +205,13 @@ function onSheetSelect(key) {
     else if (key === "withdraw") requestWithdraw(row);
     else if (key === "cancel-withdraw") cancelWithdraw(row);
     else if (key === "approve") approveWithdraw(row);
-    else if (key === "reject") cancelWithdraw(row);
+    else if (key === "reject") rejectWithdraw(row);
+}
+
+function onSheetSelect(key) {
+    const row = sheet.row;
+    sheet.visible = false;
+    runRowAction(key, row);
 }
 
 async function run(row, action, request, successText) {
@@ -227,7 +222,6 @@ async function run(row, action, request, successText) {
         ElMessage.success(successText);
         emit("refresh");
     } catch (error) {
-        // reason_code（MEDIA_*）的文案在 config/errors.js 统一维护
         ElMessage.error(describeApiError(error, { fallback: "操作失败" }));
     } finally {
         busyId.value = null;
@@ -283,11 +277,21 @@ function cancelWithdraw(row) {
         row,
         "cancel-withdraw",
         () => cancelMediaWithdraw(row.id),
-        auth.isAdmin ? "已驳回撤回申请（素材保持公共）" : "已撤销撤回申请",
+        "已撤销撤回申请",
     );
 }
 
-// 同意撤回：withdrawImpact 说明会影响哪些人（other 需该题作者自行清理，后端不阻断）
+// 驳回：admin 审批用的同一个接口，只是文案与动作 key 不同
+function rejectWithdraw(row) {
+    return run(
+        row,
+        "reject",
+        () => cancelMediaWithdraw(row.id),
+        "已驳回撤回申请（素材保持公共）",
+    );
+}
+
+// 同意撤回：withdrawImpact 说明会影响哪些人
 async function approveWithdraw(row) {
     const impact = row.withdrawImpact || {};
     const lines = [];
@@ -313,7 +317,7 @@ async function approveWithdraw(row) {
     }
     return run(
         row,
-        "approve-withdraw",
+        "approve",
         () => approveMediaWithdraw(row.id),
         "已同意撤回，素材回到作者私有区",
     );
@@ -340,7 +344,7 @@ function unmarkForPuzzle(row) {
     );
 }
 
-// ---- admin：素材使用反查（2.4.0）----
+// ---- admin：素材使用反查 ----
 const usage = reactive({
     visible: false,
     loading: false,
@@ -384,7 +388,8 @@ function openEdit(row) {
     dialog.row = row;
     dialog.filename = row?.filename || "";
     dialog.note = row?.note || "";
-    dialog.enabled = Number(row?.status) !== 0;
+    // 素材 status：1 启用 / 2 停用
+    dialog.enabled = Number(row?.status) !== 2;
     dialog.allowShare = Boolean(row?.allowShare);
     dialog.visible = true;
 }
@@ -402,7 +407,7 @@ async function submitEdit() {
         await updateMedia(row.id, {
             filename,
             note: dialog.note.trim(),
-            status: dialog.enabled ? 1 : 0,
+            status: dialog.enabled ? 1 : 2,
             allowShare: dialog.allowShare,
         });
         ElMessage.success("已保存");
@@ -518,10 +523,10 @@ function rowClassName({ row }) {
             <el-table-column label="状态" width="80">
                 <template #default="{ row }">
                     <el-tag
-                        :type="Number(row.status) === 0 ? 'info' : 'success'"
+                        :type="Number(row.status) === 2 ? 'info' : 'success'"
                         size="small"
                     >
-                        {{ Number(row.status) === 0 ? "停用" : "可用" }}
+                        {{ Number(row.status) === 2 ? "停用" : "可用" }}
                     </el-tag>
                 </template>
             </el-table-column>
@@ -538,114 +543,19 @@ function rowClassName({ row }) {
             </el-table-column>
             <el-table-column v-if="!isMobile" label="操作" min-width="240" fixed="right">
                 <template #default="{ row }">
-                    <!-- 预览：受保护下发路径，按类型内联播放或下载 -->
+                    <!-- 与手机端面板同源：可见性、可用性、文案全部由 rowActions(row) 决定 -->
                     <el-button
-                        v-if="canPreview(row)"
+                        v-for="action in rowActions(row)"
+                        :key="action.key"
                         size="small"
                         text
-                        type="primary"
-                        @click="openPreview(row)"
+                        :type="action.type"
+                        :disabled="action.disabled"
+                        :loading="busyId === `${row.id}:${action.key}`"
+                        :title="action.hint"
+                        @click="runRowAction(action.key, row)"
                     >
-                        预览
-                    </el-button>
-                    <!-- 本题可用 / 已使用：标记与取消标记 -->
-                    <el-button
-                        v-if="(isPuzzleView || isUsedView) && !marked(row)"
-                        size="small"
-                        text
-                        type="primary"
-                        :loading="busyId === `${row.id}:mark`"
-                        @click="markForPuzzle(row)"
-                    >
-                        标记本题
-                    </el-button>
-                    <el-button
-                        v-if="(isPuzzleView || isUsedView) && marked(row)"
-                        size="small"
-                        text
-                        type="warning"
-                        :loading="busyId === `${row.id}:unmark`"
-                        @click="unmarkForPuzzle(row)"
-                    >
-                        取消标记
-                    </el-button>
-
-                    <el-button
-                        v-if="canEdit(row)"
-                        size="small"
-                        text
-                        type="primary"
-                        @click="openEdit(row)"
-                    >
-                        编辑
-                    </el-button>
-                    <el-button
-                        v-if="auth.isAdmin"
-                        size="small"
-                        text
-                        type="info"
-                        @click="openUsage(row)"
-                    >
-                        引用
-                    </el-button>
-                    <el-button
-                        v-if="canCollect(row)"
-                        size="small"
-                        text
-                        type="success"
-                        :loading="busyId === `${row.id}:collect`"
-                        @click="collect(row)"
-                    >
-                        收录
-                    </el-button>
-                    <el-button
-                        v-if="canDelist(row)"
-                        size="small"
-                        text
-                        type="danger"
-                        :loading="busyId === `${row.id}:delist`"
-                        @click="delist(row)"
-                    >
-                        下架
-                    </el-button>
-                    <el-button
-                        v-if="canRequestWithdraw(row)"
-                        size="small"
-                        text
-                        type="warning"
-                        :loading="busyId === `${row.id}:withdraw`"
-                        @click="requestWithdraw(row)"
-                    >
-                        申请撤回
-                    </el-button>
-                    <el-button
-                        v-if="canCancelWithdraw(row)"
-                        size="small"
-                        text
-                        :loading="busyId === `${row.id}:cancel-withdraw`"
-                        @click="cancelWithdraw(row)"
-                    >
-                        撤销申请
-                    </el-button>
-                    <el-button
-                        v-if="canApproveWithdraw(row)"
-                        size="small"
-                        text
-                        type="success"
-                        :loading="busyId === `${row.id}:approve-withdraw`"
-                        @click="approveWithdraw(row)"
-                    >
-                        同意撤回
-                    </el-button>
-                    <el-button
-                        v-if="canApproveWithdraw(row)"
-                        size="small"
-                        text
-                        type="info"
-                        :loading="busyId === `${row.id}:cancel-withdraw`"
-                        @click="cancelWithdraw(row)"
-                    >
-                        驳回
+                        {{ action.label }}
                     </el-button>
                 </template>
             </el-table-column>
@@ -676,7 +586,7 @@ function rowClassName({ row }) {
         <MediaPreviewDialog v-model="preview.visible" :row="preview.row" />
 
         <!-- admin：素材使用反查 -->
-        <el-dialog v-model="usage.visible" title="素材引用情况" width="680px">
+        <el-dialog v-model="usage.visible" title="素材引用情况" width="680px" append-to-body>
             <p v-if="usage.row" class="sub">
                 #{{ usage.row.id }} {{ usage.row.filename || "" }}
             </p>
@@ -725,7 +635,7 @@ function rowClassName({ row }) {
             </template>
         </el-dialog>
 
-        <el-dialog v-model="dialog.visible" title="编辑素材" width="460px">
+        <el-dialog v-model="dialog.visible" title="编辑素材" width="460px" append-to-body>
             <el-form label-width="100px">
                 <el-form-item label="展示名" required>
                     <el-input v-model="dialog.filename" maxlength="120" show-word-limit />
