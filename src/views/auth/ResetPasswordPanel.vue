@@ -1,11 +1,11 @@
 <template>
     <el-form label-position="top" @submit.prevent="onSubmit">
         <template v-if="mode === 'request'">
-            <el-form-item label="邮箱或用户名">
+            <el-form-item label="邮箱">
                 <el-input
                     v-model="identifier"
-                    placeholder="填写账号，我们会把重置邮件发到注册邮箱"
-                    autocomplete="username"
+                    placeholder="填写邮箱，我们会把重置邮件发到注册邮箱"
+                    autocomplete="email"
                 />
             </el-form-item>
 
@@ -137,7 +137,7 @@ function buildCaptchaEnvelope() {
 async function sendResetMail() {
     const account = String(identifier.value || "").trim();
     if (!account) {
-        ElMessage.warning("请填写邮箱或用户名。");
+        ElMessage.warning("请填写邮箱。");
         return;
     }
     if (captchaEnabled.value && !captchaToken.value) {
