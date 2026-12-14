@@ -50,9 +50,6 @@
                             <el-button text type="primary" @click="openForgot">
                                 忘记密码
                             </el-button>
-                            <el-button text @click="mode = 'register'">
-                                注册账号
-                            </el-button>
                         </div>
                     </el-form>
                 </el-tab-pane>
