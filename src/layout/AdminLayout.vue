@@ -127,6 +127,7 @@
           <span class="username">{{ auth.displayName }}</span>
           <el-button size="small" text @click="changePasswordOpen = true">修改密码</el-button>
           <el-button size="small" text @click="onLogout">退出登录</el-button>
+          <span> 前端版本号1.0.0 </span>
         </div>
       </el-header>
       <el-main class="main">
