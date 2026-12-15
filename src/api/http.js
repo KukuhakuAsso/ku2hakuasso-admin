@@ -149,7 +149,11 @@ function staleSessionError(json) {
 // 核心请求：返回响应体中的 data 字段；ok:false 或非 2xx 抛 ApiError。
 // retried 只由 401 分支内部使用：刷新令牌后只重试一次，避免「刷新成功但仍 401」时无限递归。
 // signal 用于取消：requestLatest() 会用它在同一频道换新请求时中断旧请求。
-export async function request(path, { method = "GET", body, retried = false, signal } = {}) {
+// skipRefresh 用于「401 是业务结果而非会话失效」的接口（如改密的原密码错误）。
+export async function request(
+    path,
+    { method = "GET", body, retried = false, signal, skipRefresh = false } = {},
+) {
     // 发请求时就记账次：响应（尤其 401）回来时若会话已经换了，
     // 这次请求属于旧账号，不能拿它去刷新 / 清空新会话，也不能把它重放到新身份上。
     const requestGeneration = sessionGeneration;
@@ -180,6 +184,15 @@ export async function request(path, { method = "GET", body, retried = false, sig
             throw staleSessionError(json);
         }
 
+        // 业务型 401（改密的原密码错误）
+        if (skipRefresh) {
+            throw new ApiError(
+                401,
+                json?.error?.message || "认证失败",
+                json?.error,
+            );
+        }
+
         // 已经刷新并重试过仍 401（令牌被撤销 / token_version 变了）→ 结束会话，不再递归
         if (retried) {
             clearSession();
@@ -197,7 +210,7 @@ export async function request(path, { method = "GET", body, retried = false, sig
             throw staleSessionError(json);
         }
         if (refreshed) {
-            return request(path, { method, body, retried: true, signal });
+            return request(path, { method, body, retried: true, signal, skipRefresh });
         }
         clearSession();
         window.dispatchEvent(new window.Event("admin:unauthorized"));
@@ -222,7 +235,7 @@ export async function request(path, { method = "GET", body, retried = false, sig
     return json?.data;
 }
 
-// get / post / put / del 的第三个参数是可选的请求选项（目前只有 signal），
+// get / post / put / del 的第三个参数是可选的请求选项（signal / skipRefresh），
 // 让「同频道最新一次生效」的调用方能把取消信号一路透到 fetch。
 export const get = (path, params, options) =>
     request(`${path}${buildQuery(params)}`, options);

@@ -115,6 +115,31 @@ export function apiLogout() {
     return post("/auth/logout");
 }
 
+/**
+ * 修改当前账号密码（与玩家端同一接口）。
+ *
+ * - 接口：`POST /api/auth/password`
+ * - 认证：需要访问令牌（本层自动带 Bearer）
+ * - 文档：api-4-authentication.md §4.4
+ *
+ * 成功后该账号的**全部会话失效**（token_version +1、刷新 Cookie 被清除），
+ * 包括当前这一个，所以调用方必须清掉本地会话并引导用户用新密码重新登录。
+ *
+ * @param {Object} payload
+ * @param {string} payload.old_password 原密码
+ * @param {string} payload.new_password 新密码（8–128 位，不 trim）
+ * @returns {Promise<{ changed: true, tokenVersion: number }>}
+ *   `changed` 恒为 `true`；`tokenVersion` 是递增后的令牌版本
+ * @throws {AdminApiError}
+ *   - 400 `E_VALIDATION`：新密码不合规（`detail.fields.new_password` 给具体原因）
+ *   - 401 `E_AUTH`：原密码不正确 / 账号已封禁
+ *
+ * 注意这里是 `skipRefresh`：401 表示「原密码错了」，属于业务结果。
+ */
+export function apiChangePassword(payload) {
+    return post("/auth/password", payload, { skipRefresh: true });
+}
+
 // ---- 注册链路（契约见 api-3-registration.md，与玩家端完全一致） ----
 
 /**

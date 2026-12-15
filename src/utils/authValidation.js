@@ -69,6 +69,30 @@ export function readApiError(error) {
     };
 }
 
+// 修改密码表单的本地校验：三项都必填，新密码限值与注册一致（默认 8–128，见 reg/config）。
+export function validatePasswordChange(
+    { oldPassword = "", newPassword = "", confirmPassword = "" } = {},
+    { min = 8, max = 128 } = {},
+) {
+    const old = String(oldPassword ?? "");
+    const next = String(newPassword ?? "");
+    const confirm = String(confirmPassword ?? "");
+    const errors = {};
+
+    if (!old) errors.oldPassword = "请输入当前密码";
+
+    if (!next) errors.newPassword = "请输入新密码";
+    else if (next.length < min) errors.newPassword = `新密码长度至少 ${min} 位`;
+    else if (next.length > max) errors.newPassword = `新密码长度最多 ${max} 位`;
+
+    if (!confirm) errors.confirmPassword = "请再次输入新密码";
+    else if (next && next !== confirm) {
+        errors.confirmPassword = "两次输入的新密码不一致";
+    }
+
+    return { ok: Object.keys(errors).length === 0, errors };
+}
+
 // 400 E_VALIDATION 的 detail.fields：{ 字段名: 可直接展示的中文原因 }
 export function readFieldErrors(error) {
     const { info } = readApiError(error);

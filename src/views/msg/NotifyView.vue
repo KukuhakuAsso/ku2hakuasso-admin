@@ -187,7 +187,7 @@
                 <el-card v-if="announceResult" shadow="never" class="result">
                     <template #header>发布成功</template>
                     <p class="result-line">
-                        会话 threadId：{{ announceResult.threadId }} · 消息 msgId：{{
+                        会话：{{ announceResult.threadId }} · 消息：{{
                             announceResult.msgId
                         }}
                         · 时间：{{ fmtTime(announceResult.createdAt) }}
@@ -286,7 +286,7 @@
                 <el-card v-if="internalResult" shadow="never" class="result">
                     <template #header>发布成功</template>
                     <p class="result-line">
-                        会话 threadId：{{ internalResult.threadId }} · 消息 msgId：{{
+                        会话：{{ internalResult.threadId }} · 消息：{{
                             internalResult.msgId
                         }}
                         · 时间：{{ fmtTime(internalResult.createdAt) }}

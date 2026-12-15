@@ -125,6 +125,7 @@
             {{ auth.isAdmin ? "admin" : "staff" }}
           </el-tag>
           <span class="username">{{ auth.displayName }}</span>
+          <el-button size="small" text @click="changePasswordOpen = true">修改密码</el-button>
           <el-button size="small" text @click="onLogout">退出登录</el-button>
         </div>
       </el-header>
@@ -132,6 +133,11 @@
         <router-view />
       </el-main>
     </el-container>
+
+    <ChangePasswordDialog
+      v-model="changePasswordOpen"
+      @changed="onPasswordChanged"
+    />
   </el-container>
 </template>
 
@@ -142,6 +148,7 @@ import { ElMessage } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { useIsMobile } from "@/composables/useMediaQuery";
 import { useWorkbenchBadges } from "@/composables/useWorkbenchBadges";
+import ChangePasswordDialog from "@/components/ChangePasswordDialog.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -270,6 +277,18 @@ async function onLogout() {
     await auth.logout();
     resetBadges();
     ElMessage.success("已退出登录");
+    router.replace("/login");
+}
+
+// ---------- 修改密码 ----------
+const changePasswordOpen = ref(false);
+
+// 改密成功后服务端已作废全部令牌
+function onPasswordChanged() {
+    changePasswordOpen.value = false;
+    auth.reset();
+    resetBadges();
+    ElMessage.success("密码已修改，请用新密码重新登录");
     router.replace("/login");
 }
 </script>
@@ -417,6 +436,12 @@ async function onLogout() {
     align-items: center;
     gap: 10px;
     flex: none;
+}
+
+/* 顶栏几个文字按钮紧挨着时，Element Plus 会额外加 12px 左边距，
+   和这里的 gap 叠成两块不一样的间距；统一交给 gap 控制 */
+.header-user :deep(.el-button + .el-button) {
+    margin-left: 0;
 }
 
 .username {
