@@ -18,6 +18,7 @@ import MediaLibraryPanel from "@/components/pz/MediaLibraryPanel.vue";
 import WidgetPanel from "@/components/pz/WidgetPanel.vue";
 import FolderPanel from "@/components/pz/FolderPanel.vue";
 import HintsPanel from "@/components/pz/HintsPanel.vue";
+import MilestonesPanel from "@/components/pz/MilestonesPanel.vue";
 import IframeOriginPanel from "@/components/pz/IframeOriginPanel.vue";
 
 const auth = useAuthStore();
@@ -66,7 +67,7 @@ function stopToolsResize(event) {
 function adjustToolsHeight(amount) {
     toolsHeight.value = Math.min(70, Math.max(30, toolsHeight.value + amount));
 }
-// 中间栏：页面五元素 / 题目主数据 / 素材 / 提示（后两个是「每道题各自」的）
+// 中间栏：页面五元素 / 题目主数据 / 素材 / 提示 / 里程碑（后三个是「每道题各自」的）
 const editorTab = ref("page");
 
 const createOpen = ref(false);
@@ -537,6 +538,14 @@ async function onWidgetPublished({ name, referencesUpdated }) {
                     <!-- 提示：逐题维护；保存会让 page_rev +1，按服务端 rev 重取页面草稿 -->
                     <el-tab-pane label="提示" name="hints">
                         <HintsPanel
+                            :key="selectedKey"
+                            :puzzle-key="selectedKey"
+                            @saved="onSaved"
+                        />
+                    </el-tab-pane>
+                    <!-- 题目绑定里程碑：逐题维护，整表保存；省略已有项 = 软移除停用 -->
+                    <el-tab-pane label="里程碑" name="milestones">
+                        <MilestonesPanel
                             :key="selectedKey"
                             :puzzle-key="selectedKey"
                             @saved="onSaved"

@@ -105,6 +105,11 @@ const routes = [
         component: () => import("@/views/milestones/MilestonesView.vue"),
       },
       {
+        path: "stories",
+        name: "stories",
+        component: () => import("@/views/stories/StoriesView.vue"),
+      },
+      {
         path: "permissions",
         name: "permissions",
         component: () => import("@/views/permissions/PermissionsView.vue"),

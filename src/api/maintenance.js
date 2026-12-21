@@ -9,7 +9,7 @@ import { get, post } from "./http";
  * - `GET /api/admin/stats` —— **staff 及以上**可读；
  * - `POST /api/admin/contest/start-at`、`/maintenance/*` —— **仅 admin**。
  *
- * 四个接口都会写审计（`admin_action`），其中维护类为排查 / 修复用途，不要放进常规流程反复调用。
+ * 这些接口都会写审计（`admin_action`），其中维护类为排查 / 修复用途，不要放进常规流程反复调用。
  */
 
 /**
@@ -41,14 +41,6 @@ import { get, post } from "./http";
  * @typedef {Object} SettleTipsResult
  * @property {number} settled 本次结算涉及的队伍数
  * @property {number} batches 处理的批次数（服务端按 200 条/批、最多 5 批）
- */
-
-/**
- * `recheckMilestones()` 的 `data`。
- * @typedef {Object} RecheckMilestonesResult
- * @property {number} teamId 被重查的队伍 id（回显请求值）
- * @property {{ key: string, title: string, tipsReward: number }[]} newMilestones
- *   本次新达成的里程碑；没有时为空数组
  */
 
 /**
@@ -116,24 +108,3 @@ export const setContestStartAt = (body) =>
  *   - 500 `E_INTERNAL`：结算过程异常（可重试；结算本身幂等）
  */
 export const settleTips = () => post("/admin/maintenance/settle-tips");
-
-/**
- * 重新检查指定队伍的里程碑（**仅 admin**，改了里程碑定义后使用）。
- *
- * - 接口：`POST /api/admin/maintenance/recheck-milestones`
- * - 鉴权：需要访问令牌 + admin
- * - 文档：api-9-admin.md「维护接口 · `POST /api/admin/maintenance/recheck-milestones`」
- *
- * @param {Object} body
- * @param {number} body.team_id 队伍 id（必填正整数）
- * @returns {Promise<RecheckMilestonesResult>} `data` 本体
- * @throws {ApiError}
- *   - 400 `E_VALIDATION`：`team_id` 缺失或不是正整数
- *     detail.fields：
- *       `team_id` -- 缺失 / 非正整数
- *   - 401 `E_AUTH`：未登录或令牌失效
- *   - 403 `E_FORBIDDEN`：不是 admin
- *   - 404 `E_NOT_FOUND`：队伍不存在
- */
-export const recheckMilestones = (body) =>
-    post("/admin/maintenance/recheck-milestones", body);

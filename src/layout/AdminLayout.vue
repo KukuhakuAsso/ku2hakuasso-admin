@@ -40,37 +40,44 @@
           <el-icon><DataBoard /></el-icon>
           <template #title>仪表盘</template>
         </el-menu-item>
-        <el-menu-item index="/players">
-          <el-icon><User /></el-icon>
-          <template #title>玩家管理</template>
-        </el-menu-item>
-        <el-menu-item index="/teams">
-          <el-icon><OfficeBuilding /></el-icon>
-          <template #title>队伍管理</template>
-        </el-menu-item>
-        <!-- 站内信工作台：原「提示工作台」「申诉工作台」已并入本页（抽屉里按来源给动作面板），
-             所以入口按「来信 / 公告 / 求提示 / 申诉」任一权限收口，角标也是三条合并后的一个数。 -->
-        <el-menu-item
-          v-if="canMsgWorkbench"
-          index="/letters/messages"
-          :class="{ 'has-badge': badges.totalBadge }"
-        >
-          <el-icon><Message /></el-icon>
+
+        <el-sub-menu v-if="canUserGroup" index="user-group">
           <template #title>
-            <span>站内信工作台</span>
-            <span v-if="badges.totalBadge" class="menu-badge">
-              {{ badges.totalBadge }}
-            </span>
+            <el-icon><UserFilled /></el-icon>
+            <span>用户管理</span>
           </template>
-        </el-menu-item>
-        <el-menu-item v-if="canNotify" index="/notify">
-          <el-icon><Promotion /></el-icon>
-          <template #title>定向通知与公告</template>
-        </el-menu-item>
-        <el-menu-item v-if="canViewPunishments" index="/punishments">
-          <el-icon><Warning /></el-icon>
-          <template #title>处罚记录</template>
-        </el-menu-item>
+          <el-menu-item index="/players">
+            <el-icon><User /></el-icon>
+            <template #title>玩家管理</template>
+          </el-menu-item>
+          <el-menu-item index="/teams">
+            <el-icon><OfficeBuilding /></el-icon>
+            <template #title>队伍管理</template>
+          </el-menu-item>
+          <!-- 站内信工作台：按「来信 / 公告 / 求提示 / 申诉」任一权限收口 -->
+          <el-menu-item
+            v-if="canMsgWorkbench"
+            index="/letters/messages"
+            :class="{ 'has-badge': badges.totalBadge }"
+          >
+            <el-icon><Message /></el-icon>
+            <template #title>
+              <span>站内信工作台</span>
+              <span v-if="badges.totalBadge" class="menu-badge">
+                {{ badges.totalBadge }}
+              </span>
+            </template>
+          </el-menu-item>
+          <el-menu-item v-if="canNotify" index="/notify">
+            <el-icon><Promotion /></el-icon>
+            <template #title>定向通知与公告</template>
+          </el-menu-item>
+          <el-menu-item v-if="canViewPunishments" index="/punishments">
+            <el-icon><Warning /></el-icon>
+            <template #title>处罚记录</template>
+          </el-menu-item>
+        </el-sub-menu>
+
         <el-sub-menu v-if="auth.isAdmin" index="progress-group">
           <template #title>
             <el-icon><DataLine /></el-icon><span>进度监测</span>
@@ -79,26 +86,44 @@
           <el-menu-item index="/progress/matrix">通过矩阵</el-menu-item>
           <el-menu-item index="/progress/submissions">提交历史</el-menu-item>
         </el-sub-menu>
-        <el-menu-item index="/audit">
-          <el-icon><Document /></el-icon>
-          <template #title>审计日志</template>
-        </el-menu-item>
-        <el-menu-item index="/tips">
-          <el-icon><Coin /></el-icon>
-          <template #title>Tips 与规则</template>
-        </el-menu-item>
-        <el-menu-item v-if="auth.can('pz.content.edit')" index="/pz">
-          <el-icon><EditPen /></el-icon>
-          <template #title>出题台</template>
-        </el-menu-item>
-        <el-menu-item index="/milestones">
-          <el-icon><Flag /></el-icon>
-          <template #title>里程碑</template>
-        </el-menu-item>
-        <el-menu-item v-if="auth.isAdmin" index="/permissions">
-          <el-icon><Lock /></el-icon>
-          <template #title>权限管理</template>
-        </el-menu-item>
+
+        <el-sub-menu v-if="canSystemGroup" index="system-group">
+          <template #title>
+            <el-icon><Setting /></el-icon>
+            <span>系统管理</span>
+          </template>
+          <el-menu-item v-if="canAudit" index="/audit">
+            <el-icon><Document /></el-icon>
+            <template #title>审计日志</template>
+          </el-menu-item>
+          <el-menu-item v-if="canTips" index="/tips">
+            <el-icon><Coin /></el-icon>
+            <template #title>Tips 与规则</template>
+          </el-menu-item>
+          <el-menu-item v-if="canPermissions" index="/permissions">
+            <el-icon><Lock /></el-icon>
+            <template #title>权限管理</template>
+          </el-menu-item>
+        </el-sub-menu>
+
+        <el-sub-menu v-if="canPzGroup" index="pz-group">
+          <template #title>
+            <el-icon><EditPen /></el-icon>
+            <span>出题</span>
+          </template>
+          <el-menu-item v-if="canPzStudio" index="/pz">
+            <el-icon><EditPen /></el-icon>
+            <template #title>出题台</template>
+          </el-menu-item>
+          <el-menu-item v-if="canMilestones" index="/milestones">
+            <el-icon><Flag /></el-icon>
+            <template #title>里程碑</template>
+          </el-menu-item>
+          <el-menu-item v-if="canStories" index="/stories">
+            <el-icon><ChatLineSquare /></el-icon>
+            <template #title>剧情通讯</template>
+          </el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -127,7 +152,6 @@
           <span class="username">{{ auth.displayName }}</span>
           <el-button size="small" text @click="changePasswordOpen = true">修改密码</el-button>
           <el-button size="small" text @click="onLogout">退出登录</el-button>
-          <span> 前端版本号1.0.0 </span>
         </div>
       </el-header>
       <el-main class="main">
@@ -236,6 +260,32 @@ const canHandleAppeals = computed(
 // 处罚记录：封禁列表仅 admin；禁言列表需 moderation.mute
 const canViewPunishments = computed(
     () => auth.isAdmin || auth.can("moderation.mute"),
+);
+
+// 分组可见性：没有任何可见子项时父级也不显示（按子项权限逐项收口）
+const canManagePlayers = computed(() => auth.isStaff);
+const canManageTeams = computed(() => auth.isStaff);
+const canUserGroup = computed(
+    () =>
+        canManagePlayers.value ||
+        canManageTeams.value ||
+        canMsgWorkbench.value ||
+        canNotify.value ||
+        canViewPunishments.value,
+);
+
+const canAudit = computed(() => auth.isStaff);
+const canTips = computed(() => auth.isStaff);
+const canPermissions = computed(() => auth.isAdmin);
+const canSystemGroup = computed(
+    () => canAudit.value || canTips.value || canPermissions.value,
+);
+
+const canPzStudio = computed(() => auth.can("pz.content.edit"));
+const canMilestones = computed(() => auth.isStaff);
+const canStories = computed(() => auth.isStaff);
+const canPzGroup = computed(
+    () => canPzStudio.value || canMilestones.value || canStories.value,
 );
 
 // ---------- 站内信工作台角标 ----------

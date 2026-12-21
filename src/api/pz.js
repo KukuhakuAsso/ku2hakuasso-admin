@@ -276,6 +276,25 @@ const key = (value) => encodeURIComponent(String(value ?? ""));
  */
 
 /**
+ * 题目绑定里程碑（api-12 §五，`getPuzzleMilestones()` / `putPuzzleMilestones()` 的条目）。
+ * @typedef {Object} PuzzleMilestone
+ * @property {string} key 里程碑 key（`pm_` 前缀；提交时不带 = 新建，服务端生成）
+ * @property {string} title 标题（1–200 字）
+ * @property {string[]} keywords 关键词（1–20 个，每个 1–200 字；匹配时忽略大小写精确比较）
+ * @property {string|null} storyKey 绑定的剧情通讯 key；可选，未绑定为 `null`
+ * @property {string} summary 消息简介（1–500 字，命中后展示给玩家）
+ * @property {number} tipsReward 奖励 tips（0–1000000，缺省 0）
+ * @property {boolean} enabled 是否启用（缺省 `true`；省略已有项 = 软移除置 `false`）
+ */
+
+/**
+ * 某题里程碑配置（`getPuzzleMilestones()` / `putPuzzleMilestones()` 的 `data`）。
+ * @typedef {Object} PuzzleMilestonesData
+ * @property {number} rev 题目版本号（每次保存严格 +1）
+ * @property {PuzzleMilestone[]} milestones 配置列表（数组顺序即 `ord`，含 disabled）
+ */
+
+/**
  * 出题草稿（`getPuzzlePage()` 解包后的 `data.puzzle`）。
  *
  * @typedef {Object} PuzzlePageDraft
@@ -896,6 +915,53 @@ export const getPuzzleHints = async (puzzleKey, options) => {
  */
 export const putPuzzleHints = (puzzleKey, hints) =>
   put(`/admin/pz/puzzle/${key(puzzleKey)}/hints`, { hints });
+
+/**
+ * 读取某题的里程碑配置（含关键词、简介与停用项）。
+ *
+ * - 接口：`GET /api/admin/pz/puzzle/:key/milestones`
+ * - 鉴权：需要访问令牌 + `pz.content.edit` **且是该题作者**；admin 直通
+ * - 文档：api-12-puzzle.md §五「`GET /api/admin/pz/puzzle/:key/milestones`」
+ *
+ * @param {string} puzzleKey 题目 key
+ * @param {{ signal?: AbortSignal }} [options] 切题时由 `http.requestLatest()` 中断上一次请求
+ * @returns {Promise<PuzzleMilestonesData>} `data` 本体（缺失时 `{ rev: 0, milestones: [] }`）
+ * @throws {ApiError}
+ *   - 401 `E_AUTH`：未登录或令牌失效
+ *   - 403 `E_FORBIDDEN`：缺 `pz.content.edit` 或不是该题作者
+ *   - 404 `E_NOT_FOUND`：题目不存在
+ */
+export const getPuzzleMilestones = async (puzzleKey, options) => {
+  const data = await get(
+    `/admin/pz/puzzle/${key(puzzleKey)}/milestones`,
+    undefined,
+    options,
+  );
+  return data ?? { rev: 0, milestones: [] };
+};
+
+/**
+ * 整表保存某题的里程碑配置（数组下标即 `ord`，省略已有项 = 软移除停用）。
+ *
+ * - 接口：`PUT /api/admin/pz/puzzle/:key/milestones`
+ * - 鉴权：需要访问令牌 + `pz.content.edit` **且是该题作者**；admin 直通
+ * - 文档：api-12-puzzle.md §五「`PUT /api/admin/pz/puzzle/:key/milestones`」
+ *
+ * 不带 `key` = 新建（服务端生成 `pm_` 前缀 key）；带 `key` = 更新已有项。
+ * 未出现在数组里的已有项会被置 `enabled=false`，不会物理删除。
+ *
+ * @param {string} puzzleKey 题目 key
+ * @param {{ key?: string, title: string, keywords: string[], storyKey?: string|null,
+ *   summary: string, tipsReward?: number, enabled?: boolean }[]} milestones 0–50 条
+ * @returns {Promise<PuzzleMilestonesData>} 保存后的同形结构（`rev` 已递增）
+ * @throws {ApiError}
+ *   - 400 `E_VALIDATION`：超限 / 关键词或简介空或超长 / 提供的 `storyKey` 不存在 / `key` 不属于本题或重复
+ *   - 401 `E_AUTH`：未登录或令牌失效
+ *   - 403 `E_FORBIDDEN`：缺 `pz.content.edit` 或不是该题作者
+ *   - 404 `E_NOT_FOUND`：题目不存在
+ */
+export const putPuzzleMilestones = (puzzleKey, milestones) =>
+  put(`/admin/pz/puzzle/${key(puzzleKey)}/milestones`, { milestones });
 
 /**
  * 出题台全量草稿预览（作者 / admin）。

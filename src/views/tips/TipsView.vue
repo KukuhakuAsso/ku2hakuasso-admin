@@ -89,7 +89,7 @@
       </el-col>
     </el-row>
 
-    <!-- 维护操作（原独立页面，仅 admin）：开赛时间 / 提示点结算 / 里程碑重查 -->
+    <!-- 维护操作（原独立页面，仅 admin）：开赛时间 / 提示点结算 -->
     <el-card v-if="auth.isAdmin" shadow="never" class="maintenance">
       <template #header>
         <div class="card-head">
@@ -117,36 +117,6 @@
             执行提示点结算
           </el-button>
           <div class="hint">按当前规则结算全部队伍的可发放提示点。</div>
-        </el-form-item>
-        <el-form-item label="里程碑重查">
-          <div class="inline-row">
-            <el-select
-              v-model="recheckTeamId"
-              filterable
-              clearable
-              :loading="teamLoading"
-              placeholder="选择要重查的队伍"
-              style="width: 260px"
-            >
-              <el-option
-                v-for="item in teamOptions"
-                :key="`m-${item.id}`"
-                :label="`${teamLabel(item)} · ${statusMeta(item.status, TEAM_STATUS).label}`"
-                :value="item.id"
-              />
-            </el-select>
-            <el-button
-              type="warning"
-              :loading="recheckLoading"
-              :disabled="!recheckTeamId"
-              @click="runRecheck"
-            >
-              重新检查里程碑
-            </el-button>
-          </div>
-          <div class="hint">
-            接口按队伍逐队重查（<code>team_id</code> 必填），完成后返回本次新增的里程碑。
-          </div>
         </el-form-item>
       </el-form>
     </el-card>
@@ -179,14 +149,10 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { grantTips, getTipsRule, putTipsRule } from "@/api/tips";
-import {
-    recheckMilestones,
-    setContestStartAt,
-    settleTips,
-} from "@/api/maintenance";
+import { setContestStartAt, settleTips } from "@/api/maintenance";
 import { listTeams } from "@/api/teams";
 import { extractErrorMessage } from "@/config/errors";
-import { fmtTime, TEAM_STATUS, statusMeta } from "@/utils/format";
+import { fmtTime } from "@/utils/format";
 
 const auth = useAuthStore();
 
@@ -211,8 +177,8 @@ const grant = reactive({ team_id: null, delta: 0, note: "", idem_key: "", loadin
 // 游标去重 + 计数上限只用于防异常死循环，不会因为队伍多就截断
 //（旧版固定 5 页会漏掉第 500 个之后的队伍）。
 //
-// 这里取「全部队伍」（不带 status）：里程碑重查要能选到禁言 / 封禁中的队伍；
-// 发放提示点只允许正常队伍，用 grantTeams 在前端过滤（与原先 status=2 的口径一致）。
+// 这里取「全部队伍」（不带 status），发放提示点只允许正常队伍，
+// 用 grantTeams 在前端过滤（与原先 status=2 的口径一致）。
 const TEAM_PAGE_LIMIT = 100;
 const MAX_TEAM_PAGES = 1000;
 const teamOptions = ref([]);
@@ -363,8 +329,6 @@ async function submitEditRule() {
 const startAt = ref(null);
 const startAtLoading = ref(false);
 const settleLoading = ref(false);
-const recheckLoading = ref(false);
-const recheckTeamId = ref(null);
 
 async function submitStartAt() {
     if (!startAt.value) {
@@ -405,37 +369,6 @@ async function runSettleTips() {
         ElMessage.error(extractErrorMessage(err));
     } finally {
         settleLoading.value = false;
-    }
-}
-
-async function runRecheck() {
-    // 接口要求 team_id 必填（按队伍逐队重查）
-    const teamId = recheckTeamId.value;
-    if (!teamId) {
-        ElMessage.warning("请选择要重查的队伍");
-        return;
-    }
-    const team = teamOptions.value.find((item) => item.id === teamId);
-    try {
-        await ElMessageBox.confirm(
-            `确认重新检查「${teamLabel(team || { id: teamId })}」的里程碑？`,
-            "重新检查里程碑",
-            { type: "warning", confirmButtonText: "开始重查" },
-        );
-    } catch {
-        return;
-    }
-    recheckLoading.value = true;
-    try {
-        const data = await recheckMilestones({ team_id: teamId });
-        const list = Array.isArray(data?.newMilestones) ? data.newMilestones : [];
-        ElMessage.success(
-            list.length ? `重查完成：新增 ${list.length} 个里程碑` : "重查完成：没有新增里程碑",
-        );
-    } catch (err) {
-        ElMessage.error(extractErrorMessage(err));
-    } finally {
-        recheckLoading.value = false;
     }
 }
 

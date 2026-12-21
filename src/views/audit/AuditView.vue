@@ -11,6 +11,7 @@
       <el-input v-model="filters.actor_id" placeholder="操作者ID" style="width: 130px" clearable />
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
+      <span class="app-version">前端版本号 v{{ appVersion }}</span>
     </div>
 
     <el-table v-loading="loading" :data="list" border stripe>
@@ -56,6 +57,8 @@ import { useCursorPage } from "@/composables/useCursorPage";
 import PageNav from "@/components/PageNav.vue";
 import { fmtTime, fmtJson, auditActionLabel } from "@/utils/format";
 
+// 管理端前端版本号，手动维护（与用户端各自单独管理）
+const appVersion = "1.0.0";
 const filters = reactive({ target_type: "", target_id: "", action: "", actor_id: "" });
 
 const fetcher = (cursor) => listActions({ ...filters, cursor, limit: 50 });
@@ -90,5 +93,11 @@ onMounted(() => first());
 .action-code {
     color: #909399;
     font-size: 11px;
+}
+.app-version {
+    margin-left: auto;
+    color: #909399;
+    font-size: 12px;
+    white-space: nowrap;
 }
 </style>

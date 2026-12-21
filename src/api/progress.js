@@ -55,8 +55,9 @@ import { get } from "./http";
  * @typedef {Object} TeamMilestone
  * @property {string} key 里程碑标识
  * @property {string} title 标题
- * @property {string} kind 类型（如 `count`）
+ * @property {"set"|"custom"} kind 类型：题目绑定 / 自定义
  * @property {number} tipsReward 提示点奖励（GET 侧为 camelCase）
+ * @property {string|null} summary 消息简介（api-15 起新增）
  * @property {string} hitAt 达成时间
  */
 

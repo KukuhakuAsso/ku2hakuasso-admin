@@ -191,6 +191,7 @@ export const AUDIT_ACTIONS = {
     "permission.revoke": "撤销权限组",
     "maintenance.settle_tips": "执行提示点结算",
     "maintenance.recheck_milestones": "重新检查里程碑",
+    "pz.milestone.update": "保存题目里程碑",
 };
 
 export function auditActionLabel(action) {

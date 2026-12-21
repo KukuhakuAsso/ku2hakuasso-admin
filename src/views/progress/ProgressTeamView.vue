@@ -80,6 +80,7 @@
       <el-table v-if="milestones.length" :data="milestones" border stripe size="small">
         <el-table-column prop="key" label="标识" width="160" />
         <el-table-column prop="title" label="标题" min-width="160" />
+        <el-table-column prop="summary" label="简介" min-width="200" />
         <el-table-column prop="kind" label="类型" width="100" />
         <el-table-column prop="tipsReward" label="提示点奖励" width="110" />
         <el-table-column label="达成时间" width="180">
